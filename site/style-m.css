@@ -1,0 +1,120 @@
+/* generováno: scripts/gen-mobile-css.py – neupravovat ručně */
+html.m .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+html.m .card.act{grid-column:span 2}
+html.m .aiwrap{grid-template-columns:1fr}
+html.m .aiside{border-right:0;border-bottom:1px solid var(--line)}
+html.m .aichat{max-height:none;min-height:480px}
+html.m .table,html.m .table.pos{min-width:0}
+html.m .thead{display:none}
+html.m .row,html.m .table.pos .row{grid-template-columns:1fr;row-gap:8px;padding:14px 16px}
+html.m .scroll{overflow-x:visible}
+html.m .pill{display:none}
+html.m .brand .t2{display:none}
+html.m .aiwrap{display:flex;flex-direction:column}
+html.m .aiwrap.configured .aiside{order:2;border-bottom:0;border-top:1px solid var(--line)}
+html.m .wrap{padding:0 14px}
+html.m .hbtn{padding:0 12px;white-space:nowrap}
+html.m .brand .t1{font-size:15px;white-space:nowrap}
+html.m .logo{width:36px;height:36px}
+html.m h1{font-size:24px}
+html.m .num{font-size:32px}
+html.m .cards{gap:10px}
+html.m .card{padding:14px 14px}
+html.m .card .h{font-size:12px}
+html.m .ico{width:32px;height:32px}
+html.m .filters{padding:14px}
+html.m .tabs{position:fixed;left:0;right:0;bottom:0;top:auto;border-top:1px solid var(--line);border-bottom:0;box-shadow:0 -6px 24px rgba(0,0,0,.12);padding-bottom:env(safe-area-inset-bottom)}
+html.m .tabs .wrap{padding:0;justify-content:space-around;gap:0;overflow:visible}
+html.m .tab{flex:1;flex-direction:column;gap:2px;font-size:11px;min-height:58px;padding:6px 2px;border-bottom:0;border-top:3px solid transparent;margin:0;justify-content:center}
+html.m .tab.on{border-top-color:var(--accent)}
+html.m .tab .n{display:none}
+html.m main{padding-bottom:96px}
+html.m .mapwrap{height:calc(100vh - 250px);min-height:460px}
+html.m .mapui.tl{right:12px;max-width:none}
+html.m .mapui.br{bottom:20px}
+html.m .meta{padding:12px 14px}
+html.m .msg{max-width:96%}
+html.m .aichips{padding:0 14px 8px}
+html.m .msgs{padding:14px}
+html.m .aicomp{padding:10px 14px 14px}
+html.m #evRows .row>div:first-child{display:none}
+html.m main{padding-top:12px}
+html.m h1{font-size:20px;letter-spacing:-.01em}
+html.m .lead{display:none}
+html.m .top-row{gap:8px}
+html.m .tag{font-size:11px;padding:5px 10px}
+html.m .cards{margin:12px -14px 0;padding:2px 14px 6px;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;scrollbar-width:none}
+html.m .cards::-webkit-scrollbar{display:none}
+html.m .cards .card{flex:0 0 148px;scroll-snap-align:start;padding:12px}
+html.m .cards .card.act{display:none}
+html.m .cards .card .num{font-size:28px;margin-top:4px}
+html.m .cards .card .s{font-size:11px;margin-top:4px}
+html.m .cards .card .h{font-size:11px;align-items:flex-start}
+html.m .cards .card .ico{width:28px;height:28px;border-radius:9px}
+html.m .cards .card .ico svg{width:16px;height:16px}
+html.m /* Změny */
+  .dayhd{position:sticky;top:64px;z-index:5;background:var(--surface-2);padding:8px 14px;border-top:1px solid var(--line)}
+html.m .dayhd b{font-size:13px}
+html.m #evRows .row{grid-template-columns:1fr auto;grid-template-areas:"type status" "name name" "addr addr" "cat dist";column-gap:10px;row-gap:5px;padding:12px 14px;align-items:center}
+html.m #evRows .row>div:nth-child(2){grid-area:type}
+html.m #evRows .row>div:nth-child(3){grid-area:name}
+html.m #evRows .row>div:nth-child(4){grid-area:addr}
+html.m #evRows .row>div:nth-child(5){grid-area:cat}
+html.m #evRows .row>div:nth-child(6){grid-area:dist;justify-self:end}
+html.m #evRows .row>div:nth-child(7){grid-area:status;justify-self:end}
+html.m #evRows .row>div:nth-child(3) .b{font-size:16px;line-height:1.25}
+html.m #evRows .row>div:nth-child(4)>div:first-child{font-weight:600}
+html.m #evRows .row>div:nth-child(4) .sub{display:inline;margin-right:10px}
+html.m #evRows .row>div:nth-child(5)>.b{display:inline;font-size:13px;color:var(--muted);font-weight:600}
+html.m #evRows .row>div:nth-child(5)>.sub:nth-child(2){display:none}
+html.m #evRows .cycle{min-height:30px}
+html.m .badge{font-size:11px;padding:3px 9px}
+html.m /* Všechna POS */
+  #posRows .row{grid-template-columns:1fr auto;grid-template-areas:"name badge" "addr dst" "cat cat";column-gap:10px;row-gap:4px;padding:12px 14px;align-items:start}
+html.m #posRows .row>div:nth-child(1){grid-area:name}
+html.m #posRows .row>div:nth-child(2){grid-area:addr}
+html.m #posRows .row>div:nth-child(3){grid-area:cat}
+html.m #posRows .row>div:nth-child(4){grid-area:badge;justify-self:end}
+html.m #posRows .row>div:nth-child(5){grid-area:dst;justify-self:end;font-size:12px;color:var(--muted);padding-top:2px}
+html.m #posRows .row>div:nth-child(2) .sub{display:inline;margin-right:8px}
+html.m #posRows .row>div:nth-child(3)>.b{display:inline;font-size:12px;color:var(--muted);font-weight:600}
+html.m #posRows .row>div:nth-child(3)>.sub{display:none}
+html.m /* Dlaždice: sloupce se přejíždějí prstem */
+  .board{display:block;padding:0;background:transparent}
+html.m .boardnote{padding:12px 14px 0;font-size:12px}
+html.m .boardcols{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding:12px 14px 16px;scrollbar-width:none}
+html.m .boardcols::-webkit-scrollbar{display:none}
+html.m .boardcols .col{flex:0 0 84%;scroll-snap-align:center;min-height:0;max-height:70vh}
+html.m .colbody{overflow-y:auto}
+html.m .kc{padding:11px;box-shadow:none}
+html.m .kc .b{font-size:15px}
+html.m .kmove{min-height:40px;font-size:13px;margin-top:8px}
+html.m .colempty{padding:18px 8px;font-size:13px}
+html.m .filters{padding:10px 14px;gap:10px}
+html.m .search .lbl{display:none}
+html.m .search svg{top:12px}
+html.m .meta{padding:8px 14px;flex-wrap:nowrap}
+html.m .meta .btn{min-height:36px;padding:0 12px;font-size:13px;white-space:nowrap}
+html.m #posRows .row>div:nth-child(2)>div:first-child{font-size:14px;font-weight:500}
+html.m #posRows .row>div:nth-child(2) .sub:not(.maplink){display:none}
+html.m #posRows .row>div:nth-child(1) .b{font-size:15px;line-height:1.25}
+html.m #posRows .row>div:nth-child(1) .sub{font-size:11px}
+html.m #posRows .maplink,html.m #evRows .maplink,html.m .kc .maplink{font-size:12px;margin:0}
+html.m #posRows .row>div:nth-child(2){display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px}
+html.m .kc .b{font-size:14.5px}
+html.m .kc .irow{margin-bottom:4px}
+html.m .quick{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px;padding:0 14px 2px;scrollbar-width:none}
+html.m .quick::-webkit-scrollbar{display:none}
+html.m #installBtn{display:none}
+html.m #installBtn.can{display:inline-flex}
+html.m .charts{grid-template-columns:1fr}
+html.m .charts{margin-top:10px;gap:10px}
+html.m .card.chart{padding:14px}
+html.m .hb{grid-template-columns:104px 1fr 24px}
+html.m .tl{grid-template-columns:repeat(2,1fr)}
+html.m .tl{grid-template-columns:1fr}
+html.m .topc{padding:14px}
+html.m .meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+html.m .meta #resultText{flex:1 0 100%}
+html.m .meta .btn{flex:1 1 0;min-width:0;padding-left:10px;padding-right:10px;font-size:13px;justify-content:center;white-space:nowrap}
+html.m .charts .wk{max-height:170px}

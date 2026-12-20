@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#14171C">
+<title>Radar provozoven</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="vendor/leaflet.css?v=24">
+<link rel="stylesheet" href="vendor/MarkerCluster.css?v=24">
+<link rel="stylesheet" href="style.css?v=24">
+<link rel="stylesheet" href="style-m.css?v=24">
+<script>
+/* motiv se nastaví hned, aby při načtení neblikal */
+(function () {
+  try {
+    var t = localStorage.getItem('radar-theme');
+    if (!t) t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (e) { document.documentElement.setAttribute('data-theme', 'light'); }
+})();
+</script>
+<script>
+/* telefon ve „verzi pro počítač“: okno je široké, obrazovka malá → mobilní vzhled přes html.m a zvětšení */
+(function(){try{var d=document.documentElement,S=screen.width,L=window.innerWidth;
+if(window.matchMedia('(pointer:coarse)').matches&&S&&S<=820&&L>=860){d.classList.add('m');d.style.zoom=(L/S).toFixed(3);}}catch(e){}})();
+</script>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12L18 6"/></svg>
+      </div>
+      <div>
+        <div class="t1">Radar provozoven</div>
+        <div class="t2">Akviziční monitoring · Praha 1 a Praha 2</div>
+      </div>
+    </div>
+    <div class="hbtns">
+      <div class="pill"><span class="dot" id="modeDot" aria-hidden="true"></span><span id="modeText">Načítám…</span></div>
+      <button type="button" class="hbtn icon" id="themeBtn" aria-label="Přepnout světlý a tmavý režim" title="Světlý / tmavý režim">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+      <button type="button" class="hbtn" id="dataBtn">Data a import</button>
+      <button type="button" class="hbtn" id="installBtn">Nainstalovat</button>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs" aria-label="Zobrazení">
+  <div class="wrap" id="tabs" role="tablist">
+    <button type="button" class="tab" role="tab" data-act="view" data-val="events">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      <span>Změny</span><span class="n" id="nEvents"></span>
+    </button>
+    <button type="button" class="tab" role="tab" data-act="view" data-val="board">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/></svg>
+      <span>Dlaždice</span>
+    </button>
+    <button type="button" class="tab" role="tab" data-act="view" data-val="map">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+      <span>Mapa</span>
+    </button>
+    <button type="button" class="tab" role="tab" data-act="view" data-val="pos">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>
+      <span>Všechna POS</span><span class="n" id="nPos"></span>
+    </button>
+    <button type="button" class="tab ai" role="tab" data-act="view" data-val="ai">
+      <svg class="spark" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
+      <span>AI</span>
+    </button>
+  </div>
+</nav>
+
+<main class="wrap">
+  <div id="banner" hidden></div>
+
+  <div class="top-row">
+    <div>
+      <h1>Prodejní místa Praha 1 a 2</h1>
+      <p class="lead">Všechna POS, nové provozovny a změny nájemců. Obchodník vidí, kam poslat OZ.</p>
+    </div>
+    <div class="tag" id="dataTag"></div>
+  </div>
+
+  <section class="cards" id="cards" aria-label="Přehled"></section>
+
+  <section class="topleads" id="topleads" aria-label="Nejlepší příležitosti"></section>
+
+  <section class="charts" id="charts" aria-label="Grafy"></section>
+
+  <section class="panel" aria-label="Seznam a změny">
+    <div class="filters" id="filters">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+        <div class="search" style="flex:1;max-width:520px">
+          <label class="lbl" for="q">Hledat podle ulice, IČO nebo názvu</label>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input id="q" type="search" placeholder="např. Karlova nebo 21874306" autocomplete="off">
+        </div>
+        <button type="button" class="btn fbtn" id="filtBtn" aria-expanded="false" style="align-self:flex-end">Filtry</button>
+      </div>
+      <div class="frow" id="frow1">
+        <div>
+          <div class="lbl" id="lbl-district">Městská část</div>
+          <div class="group" id="districtBtns" role="group" aria-labelledby="lbl-district"></div>
+        </div>
+        <div>
+          <label class="lbl" for="cat">Obor činnosti</label>
+          <select id="cat"></select>
+        </div>
+      </div>
+      <div class="quick" id="quick" aria-label="Rychlé filtry"></div>
+      <div class="frow" id="frow2">
+        <div id="typeWrap">
+          <div class="lbl" id="lbl-type">Typ události</div>
+          <div class="group" id="typeBtns" role="group" aria-labelledby="lbl-type"></div>
+        </div>
+        <div>
+          <div class="lbl" id="lbl-dist">Naše distribuce</div>
+          <div class="group" id="distBtns" role="group" aria-labelledby="lbl-dist"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="meta">
+      <b id="resultText"></b>
+      <button type="button" class="btn sec" id="exportNewBtn" title="Jen nové provozovny a změny nájemců za posledních 7 dní bez naší distribuce">Nové leady (7 dní)</button>
+      <button type="button" class="btn dl" id="exportBtn">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>
+        <span>Export do Excelu</span>
+      </button>
+    </div>
+
+    <div id="view-events" class="scroll" hidden>
+      <div class="table" role="table" aria-label="Nové provozovny a změny nájemce">
+        <div class="thead" role="row">
+          <div role="columnheader">Datum zjištění</div>
+          <div role="columnheader">Typ změny</div>
+          <div role="columnheader">Subjekt a IČO</div>
+          <div role="columnheader">Adresa provozovny</div>
+          <div role="columnheader">Obor činnosti</div>
+          <div role="columnheader">Distribuce</div>
+          <div role="columnheader">Stav oslovení</div>
+        </div>
+        <div id="evRows"></div>
+      </div>
+    </div>
+
+    <div id="view-board" class="board" hidden></div>
+
+    <div id="view-map" class="mapwrap" hidden>
+      <div id="map" aria-label="Mapa prodejních míst"></div>
+      <div class="mapui tl">
+        <details class="glass legend" id="legend" open>
+          <summary><span>Legenda</span>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          </summary>
+          <div class="row-l"><i style="width:16px;height:16px;background:#2B2E33;border:2px solid #fff;box-shadow:0 0 0 1px #2B2E33"></i><span>Máme distribuci</span></div>
+          <div class="row-l"><i style="width:16px;height:16px;background:#fff;border:3px solid #E60000"></i><span>Bez naší distribuce</span></div>
+          <div class="row-l"><i style="width:22px;height:22px;background:rgba(31,95,191,.15);border:3px solid #1F5FBF"></i><span>Nový nález (nová provozovna, změna nájemce)</span></div>
+          <div class="mapnote" id="mapNote"></div>
+        </details>
+      </div>
+      <div class="mapui br">
+        <button type="button" class="glass mapbtn" id="locBtn" aria-label="Zobrazit moji polohu" title="Moje poloha">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg>
+        </button>
+        <div class="glass seg" id="mapStyle" role="group" aria-label="Styl mapy">
+          <button type="button" data-style="auto" class="on">Auto</button>
+          <button type="button" data-style="light">Světlá</button>
+          <button type="button" data-style="dark">Tmavá</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="view-pos" class="scroll" hidden>
+      <div class="table pos" role="table" aria-label="Všechna prodejní místa">
+        <div class="thead" role="row">
+          <div role="columnheader">Subjekt a IČO</div>
+          <div role="columnheader">Adresa provozovny</div>
+          <div role="columnheader">Obor činnosti</div>
+          <div role="columnheader">Distribuce</div>
+          <div role="columnheader">Městská část</div>
+        </div>
+        <div id="posRows"></div>
+      </div>
+      <div class="more" id="posMore" hidden></div>
+    </div>
+
+    <div id="view-ai" class="aiwrap" hidden>
+      <aside class="aiside" aria-label="Nastavení AI">
+        <div>
+          <h3>AI asistent</h3>
+          <div class="sub">Nad daty, která teď vidíte (podle filtrů). Vlastní model v počítači, nebo Google AI Studio.</div>
+        </div>
+        <div class="seg" id="aiProv" role="group" aria-label="Poskytovatel AI">
+          <button type="button" data-prov="ollama">Ollama (lokální)</button>
+          <button type="button" data-prov="gemini">Google AI Studio</button>
+        </div>
+
+        <div id="aiOllama" class="fl" style="gap:12px">
+          <div class="fl"><label class="lbl" for="olUrl" style="margin:0">Adresa Ollamy</label><input class="field" id="olUrl" type="url" placeholder="http://localhost:11434" autocomplete="off"></div>
+          <div class="fl"><label class="lbl" for="olModel" style="margin:0">Model</label>
+            <div style="display:flex;gap:8px"><select id="olModel" style="flex:1;min-width:0"></select><button type="button" class="btn sec" id="olRefresh" title="Načíst seznam modelů">Načíst</button></div>
+            <small>Nainstalované modely se načtou z Ollamy. Pro češtinu se hodí třeba <code>qwen2.5</code>, <code>llama3.1</code> nebo <code>gemma2</code>.</small>
+          </div>
+          <details class="guide">
+            <summary>Jak Ollamu připojit</summary>
+            <p>1) Spusťte Ollamu na počítači a stáhněte model, např. <code>ollama pull qwen2.5:7b</code>.</p>
+            <p>2) Povolte tuto stránku, jinak prohlížeč dotaz zablokuje. Ve Windows (PowerShell), pak Ollamu restartujte:</p>
+            <pre id="olCmd">setx OLLAMA_ORIGINS "https://queex1709.github.io"</pre>
+            <p>Na macOS/Linuxu: <code>OLLAMA_ORIGINS=https://queex1709.github.io ollama serve</code>.</p>
+            <p>3) Na mobilu <code>localhost</code> nefunguje, protože Ollama běží na počítači. Použijte Google AI Studio, nebo Ollamu zpřístupněte přes HTTPS tunel (např. Tailscale Serve).</p>
+          </details>
+        </div>
+
+        <div id="aiGemini" class="fl" style="gap:12px" hidden>
+          <div class="fl"><label class="lbl" for="gmKey" style="margin:0">API klíč z Google AI Studio</label><input class="field" id="gmKey" type="password" placeholder="AIza…" autocomplete="off" spellcheck="false">
+            <small>Klíč vytvoříte na <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">aistudio.google.com/apikey</a>. Zůstává jen v tomto prohlížeči a posílá se jen Googlu.</small></div>
+          <div class="fl"><label class="lbl" for="gmModel" style="margin:0">Model</label>
+            <div style="display:flex;gap:8px"><select id="gmModel" style="flex:1;min-width:0"></select><button type="button" class="btn sec" id="gmRefresh" title="Načíst seznam modelů">Načíst</button></div></div>
+          <label style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--muted)"><input type="checkbox" id="gmRemember" checked style="margin-top:3px"><span>Pamatovat klíč v tomto prohlížeči. Na sdíleném počítači nechte vypnuté.</span></label>
+          <small>Data o provozovnách, která AI dostane, jsou veřejné údaje z registrů. Při použití Gemini odcházejí na servery Googlu.</small>
+        </div>
+
+        <div class="group"><button type="button" class="btn dl" id="aiTest">Vyzkoušet spojení</button></div>
+        <div class="aistatus" id="aiStatus" aria-live="polite">Zatím nepřipojeno.</div>
+        <div class="fl"><span class="lbl" style="margin:0">Co AI vidí</span><div class="sub" id="aiCtxInfo"></div></div>
+      </aside>
+
+      <section class="aichat" aria-label="Chat s AI">
+        <div class="msgs" id="aiMsgs" aria-live="polite"></div>
+        <div class="aichips" id="aiChips"></div>
+        <form class="aicomp" id="aiForm">
+          <textarea id="aiInput" rows="1" placeholder="Zeptejte se na nové nálezy, leady nebo si nechte napsat oslovení…" aria-label="Zpráva pro AI"></textarea>
+          <button type="submit" class="btn dl" id="aiSend">Odeslat</button>
+          <button type="button" class="btn sec" id="aiStop" hidden>Zastavit</button>
+        </form>
+      </section>
+    </div>
+
+    <div class="empty" id="empty" hidden><b>Nic neodpovídá filtru</b>Zkuste jinou městskou část, typ události nebo upravte hledaný výraz.</div>
+  </section>
+
+  <p class="foot" id="foot"></p>
+  <p class="foot" style="margin-top:0">Verze aplikace 24</p>
+</main>
+
+<dialog id="instDlg" style="max-width:420px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:22px">
+  <h3 style="margin:0 0 10px">Instalace aplikace</h3>
+  <p style="margin:0 0 8px"><b>PC (Chrome, Edge):</b> vpravo v adresním řádku klikněte na ikonu instalace (monitor se šipkou) nebo v menu ⋮ zvolte „Nainstalovat Radar provozoven“.</p>
+  <p style="margin:0 0 8px"><b>Android (Chrome):</b> menu ⋮ → „Přidat na plochu“ / „Nainstalovat aplikaci“.</p>
+  <p style="margin:0 0 14px"><b>iPhone (Safari):</b> tlačítko Sdílet → „Přidat na plochu“.</p>
+  <form method="dialog"><button class="btn" value="x">Zavřít</button></form>
+</dialog>
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <div class="dlg-h">
+    <h2 id="dlgTitle">Data a import</h2>
+    <button type="button" class="btn sec" id="dlgClose">Zavřít</button>
+  </div>
+  <div class="dlg-b">
+    <div class="dsec" id="srcStatus"><h3>Stav zdrojů dat</h3><p class="sub">Načítám…</p></div>
+    <div class="dsec" id="sharedBox" hidden>
+      <h3>Sdílený seznam distribuce</h3>
+      <p class="sub" id="sharedState"></p>
+      <label for="sharedPass" class="sub">Heslo</label>
+      <div style="display:flex;gap:8px"><input type="password" id="sharedPass" autocomplete="off" placeholder="xxxxx-xxxxx-xxxxx-xxxxx" style="flex:1"><button type="button" class="btn dl" id="sharedUnlock">Odemknout</button></div>
+      <div class="res" id="resShared" hidden aria-live="polite"></div>
+      <p class="sub">Seznam je na webu uložený jen zašifrovaný. Heslo se nikam neodesílá, dešifruje se přímo ve vašem zařízení.</p>
+    </div>
+    <div class="dsec">
+      <h3>1. Seznam míst s naší distribucí</h3>
+      <p>Excel nebo CSV se sloupci IČO a/nebo Adresa. Podle něj se obarví body na mapě a označí se, kde distribuci máte. Soubor zůstává jen ve vašem prohlížeči.</p>
+      <label for="fDist" class="lbl">Soubor .xlsx, .xls nebo .csv</label>
+      <input type="file" id="fDist" accept=".xlsx,.xls,.csv,.txt">
+      <div class="res" id="resDist" hidden aria-live="polite"></div>
+    </div>
+    <div class="dsec">
+      <h3>2. Vlastní seznam provozoven (volitelné)</h3>
+      <p>Data se doplňují automaticky každý den. Pokud máte vlastní seznam (např. od dodavatele dat), můžete ho sem nahrát, a aplikace pak ukáže změny oproti předchozímu nahrání. Soubor zůstává jen ve vašem prohlížeči.</p>
+      <label for="fPrem" class="lbl">Soubor .xlsx, .xls nebo .csv</label>
+      <input type="file" id="fPrem" accept=".xlsx,.xls,.csv,.txt">
+      <div class="res" id="resPrem" hidden aria-live="polite"></div>
+    </div>
+    <div class="dsec">
+      <h3>3. Vrátit původní stav</h3>
+      <p>Smaže nahrané seznamy a stavy oslovení z tohoto prohlížeče a vrátí data z GitHubu.</p>
+      <div class="group">
+        <button type="button" class="btn sec" id="resetLocal">Smazat nahraná data</button>
+        <button type="button" class="btn sec" id="resetDist">Smazat seznam distribuce</button>
+      </div>
+      <div class="res" id="resReset" hidden aria-live="polite"></div>
+    </div>
+  </div>
+</dialog>
+
+<script src="vendor/leaflet.js?v=24"></script>
+<script src="vendor/leaflet.markercluster.js?v=24"></script>
+<script src="vendor/xlsx.full.min.js?v=24"></script>
+<script src="diff.js?v=24"></script>
+<script src="app.js?v=24"></script>
+<script src="ai.js?v=24"></script>
+</body>
+</html>

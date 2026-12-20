@@ -1,0 +1,286 @@
+/* Sdílená logika: načtení seznamů provozoven a porovnání (nová provozovna / změna nájemce / zrušeno).
+   Používá ji prohlížeč (site/app.js) i denní skript (scripts/sync.js). */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.RadarDiff = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var CATS = {
+    vecerka: 'Večerka / minimarket', potraviny: 'Potraviny', delikatesy: 'Delikatesy',
+    ovoce: 'Ovoce a zelenina', pecivo: 'Pečivo', napoje: 'Nápoje',
+    tabak: 'Tabák', suvenyry: 'Suvenýry', smenarna: 'Směnárna',
+    vietnamska: 'Vietnamská prodejna', ubytovani: 'Hotel / ubytování', obchod: 'Ostatní obchod', stravovani: 'Stravování', sluzby: 'Služby', kancelar: 'Kancelář / bez prodeje', ostatni: 'Ostatní'
+  };
+
+  function stripDia(s) { return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+  function norm(s) { return stripDia(s).toLowerCase().replace(/\s+/g, ' ').trim(); }
+
+  function normStreet(s) {
+    var t = norm(s).replace(/\./g, ' ');
+    t = t.replace(/\bnam\b/g, 'namesti').replace(/\btr\b/g, 'trida').replace(/\bnabr\b/g, 'nabrezi').replace(/\bul\b/g, '');
+    t = t.replace(/\bna prikopech\b/g, 'na prikope');
+    return t.replace(/[^a-z0-9\/ ]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  /* Všechny klíče adresy: ulice + každé číslo (popisné i orientační), protože zdroje čísla zapisují různě. */
+  function addrKeys(street) {
+    var t = normStreet(street);
+    var m = t.match(/^(.*?)(\d.*)$/);
+    if (!m) return [];
+    var name = m[1].trim(), out = [];
+    (m[2].match(/\d+[a-z]?/g) || []).slice(0, 2).forEach(function (n) { out.push(name + ' ' + n); });
+    return out;
+  }
+
+  /* Klíč místa: normalizovaný název ulice + orientační číslo ("Vinohradská 1234/48" = "Vinohradská 48"). */
+  function addrKey(street) {
+    var t = normStreet(street);
+    var m = t.match(/^(.*?)(\d.*)$/);
+    var name = m ? m[1].trim() : t;
+    var numPart = m ? m[2] : '';
+    var num = '';
+    var slash = numPart.match(/(\d+[a-z]?)\s*\/\s*(\d+[a-z]?)/);
+    if (slash) num = slash[2];
+    else { var one = numPart.match(/\d+[a-z]?/); if (one) num = one[0]; }
+    return (name + ' ' + num).trim();
+  }
+
+  /* Kategorie provozovny z názvu, oboru (předmět podnikání; více živností odděleno „;“) a NACE.
+     Pořadí: konkrétní zboží → stravování → ubytování → osobní služby → prodej → kancelář (první živnost) → ostatní. */
+  function inferCat(nace, name, obor) {
+    var first = norm(String(obor || '').split(';')[0]);
+    var n = norm(name) + ' ' + norm(obor);
+    var c = String(nace || '').replace(/[^0-9.]/g, '');
+    if (/smenarn|exchange/.test(n)) return 'smenarna';
+    if (/tabak|tobacco/.test(n) || c.indexOf('47.26') === 0) return 'tabak';
+    if (/suvenyr|souvenir/.test(n)) return 'suvenyry';
+    if (c.indexOf('47.21') === 0 || /ovoce|zelenin/.test(n)) return 'ovoce';
+    if (c.indexOf('47.24') === 0 || /pekarn|pekarstvi|cukrarn/.test(n)) return 'pecivo';
+    if (c.indexOf('47.25') === 0 || /vinotek|napoj|vino /.test(n)) return 'napoje';
+    if (c.indexOf('47.29') === 0 || /delikates|lahudk/.test(n)) return 'delikatesy';
+    if (c.indexOf('47.11') === 0 || /vecerk|minimarket|mini market|nonstop|potravin/.test(n)) {
+      return /potravin/.test(n) ? 'potraviny' : 'vecerka';
+    }
+    if (/hostinsk|restaurac|stravov|kavarn|pizz|bufet|bistro|\bbar\b|\bpub\b|hospod|hostinec|vinarn|jidelna|rychle obcerstveni|kebab|sushi|catering/.test(n)) return 'stravovani';
+    if (/ubytov|hotel|hostel|penzion|apartm/.test(n)) return 'ubytovani';
+    if (/kadern|kosmet|masaz|holic|pedikur|manikur|nehtov|cistirn|pradeln|tetovan|fitness|solari|integrita lidske kuze|osobni hygien|rekondicn|fotograf|taxi|cestovn[i]? (agentur|kancelar)/.test(n)) return 'sluzby';
+    var nm = norm(name);
+    if (!/s\.r\.o|a\.s\.|spol|v\.o\.s|\bk\.s\./.test(nm) && /\b(nguyen|tran|pham|hoang|dang|bui|truong|dinh|duong|trinh|phan|thi|van|duc|huu|minh|thanh|linh|hong|hai|quang|huy|thuy|ngoc|tuan|anh|lan|mai|nam|long|khanh)\b/.test(nm) && /maloobchod|koupe zbozi|prodej|obchod/.test(first + ' ' + norm(obor).slice(0, 80))) return 'vietnamska';
+    if (/kulturn|zabavn/.test(first)) return 'sluzby';
+    /* kancelář / bez prodeje: rozhoduje první živnost nebo název firmy */
+    if (/poradensk|konzultac|ucetn|danov|reklamn|marketing|medialn|administrativn|organizacne|software|informacnich technolog|nemovitost|realit|prekladatel|tlumocn|projekt|provadeni staveb|stavebn|navrhar|designersk|vydavatel|polygraf|zprostredkov|vzdelavani|vychova|kurz|skolen|skladovani|zasilatelstv|technick|testovani|ostraha|odpad|tepeln|zpravodajsk|zpracovani dat|databank|pozemkovych|pronajem|podnikatelsk|financn|ekonomick|sprava|autoskol|psycholog|zemedelstv|zahradnic|lesnic|velkoobchod$|vyroba|montaz|instalac|dopravn|kuryr|logisti/.test(first) ||
+        /consult|holding|invest|capital|advisory|\bgroup\b|\breal\b|trading|solutions|partners|management|finance|\bit\b|software|media/.test(norm(name))) return 'kancelar';
+    if (/koupe zbozi|maloobchod|prodejn|prodej (zbozi|vyrobk|potravin|textil|obuvi|kvasneho)|obchod s |obchodni cinnost|bazar|zastavarn|second hand|e-?shop|telefon|mobil|elektro|knihkup|papirnictv|kvetin|drogerie|optik|lekarn|zlatnictvi|klenotnictvi|kulturnich pamatek/.test(n)) return 'obchod';
+    if (/oprav|sluzby|poradenstv/.test(n)) return 'sluzby';
+    return 'ostatni';
+  }
+
+  function daysBetween(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 86400000); }
+
+  /* ---------- CSV ---------- */
+  function parseCsv(text) {
+    text = String(text).replace(/^﻿/, '');
+    var first = text.split(/\r?\n/, 1)[0] || '';
+    var counts = { ';': 0, ',': 0, '\t': 0 };
+    var q = false, i, ch;
+    for (i = 0; i < first.length; i++) {
+      ch = first.charAt(i);
+      if (ch === '"') q = !q; else if (!q && counts[ch] !== undefined) counts[ch]++;
+    }
+    var delim = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; })[0];
+    var rows = [], row = [], cur = '', inQ = false;
+    for (i = 0; i < text.length; i++) {
+      var c = text.charAt(i);
+      if (inQ) {
+        if (c === '"') { if (text.charAt(i + 1) === '"') { cur += '"'; i++; } else inQ = false; }
+        else cur += c;
+      } else if (c === '"') inQ = true;
+      else if (c === delim) { row.push(cur); cur = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text.charAt(i + 1) === '\n') i++;
+        row.push(cur); cur = '';
+        if (row.length > 1 || row[0] !== '') rows.push(row);
+        row = [];
+      } else cur += c;
+    }
+    if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+    if (!rows.length) return [];
+    var head = rows[0].map(function (h) { return String(h).trim(); });
+    return rows.slice(1).map(function (r) {
+      var o = {};
+      head.forEach(function (h, j) { o[h] = r[j] === undefined ? '' : r[j]; });
+      return o;
+    });
+  }
+
+  /* ---------- sloupce a řádky -> provozovny ---------- */
+  var CANDIDATES = {
+    id: ['icp', 'idprovozovny', 'cisloprovozovny'],
+    ico: ['ico'],
+    name: ['nazev', 'nazevsubjektu', 'obchodnijmeno', 'obchodnifirma', 'subjekt', 'nazevprovozovny', 'provozovna', 'firma'],
+    address: ['adresa', 'adresaprovozovny', 'adresamista', 'sidloprovozovny', 'textadresy'],
+    street: ['ulice', 'ulicetext', 'nazevulice'],
+    cp: ['cp', 'cislopopisne', 'cdom', 'cislodomovni'],
+    co: ['co', 'cisloorientacni', 'cor'],
+    psc: ['psc'],
+    district: ['mestskacast', 'mc', 'obvod', 'mestskyobvod'],
+    nace: ['nace', 'cznace', 'kodnace'],
+    cat: ['obor', 'kategorie', 'druh', 'typ'],
+    lat: ['lat', 'latitude', 'sirka', 'gpslat'],
+    lon: ['lon', 'lng', 'long', 'longitude', 'delka', 'gpslon'],
+    distrib: ['distribuce', 'mamedistribuci']
+  };
+  var PSC_DIST = { '11000': 'P1', '11800': 'P1', '12000': 'P2', '12800': 'P2' };
+
+  function colKey(h) { return norm(h).replace(/[^a-z0-9]/g, ''); }
+  function detectColumns(headers) {
+    var map = {};
+    headers.forEach(function (h) {
+      var k = colKey(h);
+      Object.keys(CANDIDATES).forEach(function (f) {
+        if (!map[f] && CANDIDATES[f].indexOf(k) !== -1) map[f] = h;
+      });
+    });
+    return map;
+  }
+
+  function detectDistrict(text, psc) {
+    var t = norm(text);
+    if (/praha\s*1(?!\d)/.test(t)) return 'P1';
+    if (/praha\s*2(?!\d)/.test(t)) return 'P2';
+    var p = String(psc || '').replace(/\s/g, '');
+    return PSC_DIST[p] || '';
+  }
+
+  /* "Dlouhá 22, 110 00 Praha 1" -> ulice, psč, městská část */
+  function parseAddress(text) {
+    var s = String(text || '').trim();
+    var psc = '';
+    var m = s.match(/(\d{3})\s?(\d{2})(?!\d)/);
+    if (m) psc = m[1] + m[2];
+    var street = s.split(',')[0].trim();
+    return { street: street, psc: psc, dist: detectDistrict(s, psc) };
+  }
+
+  function buildStreet(r, map) {
+    var st = map.street ? String(r[map.street]).trim() : '';
+    var cp = map.cp ? String(r[map.cp]).trim() : '';
+    var co = map.co ? String(r[map.co]).trim() : '';
+    var num = cp && co ? cp + '/' + co : (cp || co);
+    return (st + ' ' + num).trim();
+  }
+
+  function toNum(v) {
+    var n = parseFloat(String(v).replace(',', '.'));
+    return isFinite(n) ? n : null;
+  }
+
+  function rowsToPremises(rows, map) {
+    map = map || detectColumns(rows.length ? Object.keys(rows[0]) : []);
+    var warnings = [];
+    if (!map.name) warnings.push('Nenalezen sloupec s názvem (např. „Název“).');
+    if (!map.address && !map.street) warnings.push('Nenalezen sloupec s adresou (např. „Adresa“ nebo „Ulice“).');
+    var out = [], skipped = 0, seen = {};
+    rows.forEach(function (r) {
+      var name = String(map.name ? r[map.name] : '').trim();
+      var street, psc = map.psc ? String(r[map.psc]).replace(/\s/g, '') : '', dist = '';
+      if (map.address) {
+        var pa = parseAddress(r[map.address]);
+        street = pa.street; if (!psc) psc = pa.psc; dist = pa.dist;
+      } else street = buildStreet(r, map);
+      if (!name && !street) { skipped++; return; }
+      var ico = map.ico ? String(r[map.ico]).replace(/\D/g, '') : '';
+      if (ico && ico.length < 8) ico = ('00000000' + ico).slice(-8);
+      var nace = map.nace ? String(r[map.nace]).trim() : '';
+      var d2 = detectDistrict(map.district ? r[map.district] : '', psc);
+      if (d2) dist = d2;
+      if (!dist) dist = PSC_DIST[psc] || '';
+      var cat = inferCat(nace, name, map.cat ? r[map.cat] : '');
+      var icp = map.id ? String(r[map.id]).trim() : '';
+      var id = icp || (ico + '@' + addrKey(street));
+      if (seen[id]) { skipped++; return; }
+      seen[id] = 1;
+      var p = { id: id, ico: ico, name: name, street: street, psc: psc, dist: dist, cat: cat, nace: nace };
+      if (map.lat && map.lon) {
+        var la = toNum(r[map.lat]), lo = toNum(r[map.lon]);
+        if (la !== null && lo !== null) { p.lat = la; p.lon = lo; }
+      }
+      out.push(p);
+    });
+    return { premises: out, skipped: skipped, map: map, warnings: warnings };
+  }
+
+  /* ---------- porovnání ----------
+     state: { premises: {id: premise}, events: [], closed: [] }
+     cur:   pole aktuálních provozoven
+     Vrací { state, created } – created jsou události z tohoto běhu. */
+  function mkEvent(type, p, prev, today) {
+    var e = {
+      id: p.id, d: today, type: type, ico: p.ico, name: p.name, street: p.street, psc: p.psc,
+      dist: p.dist, cat: p.cat, nace: p.nace, prevName: prev ? prev.name : '', prevIco: prev ? prev.ico : ''
+    };
+    if (p.obor) e.obor = p.obor;
+    if (p.lat !== undefined) { e.lat = p.lat; e.lon = p.lon; }
+    if (p.distrib !== undefined) e.distrib = p.distrib;
+    return e;
+  }
+
+  function applyDiff(state, cur, today, opts) {
+    opts = opts || {};
+    var win = opts.windowDays || 90, keep = opts.keepDays || 365;
+    var prev = state.premises || {};
+    var events = (state.events || []).map(function (e) { return Object.assign({}, e); });
+    var closed = (state.closed || []).map(function (c) { return Object.assign({}, c); });
+    var curMap = {};
+    cur.forEach(function (p) { curMap[p.id] = p; });
+    var created = [];
+
+    if (Object.keys(prev).length) {
+      var added = cur.filter(function (p) { return !prev[p.id]; });
+      var removed = Object.keys(prev).filter(function (id) { return !curMap[id]; }).map(function (id) { return prev[id]; });
+      var byKey = {}, used = {};
+      removed.forEach(function (r) { var k = addrKey(r.street); (byKey[k] = byKey[k] || []).push(r); });
+
+      added.forEach(function (a) {
+        var k = addrKey(a.street);
+        var cand = (byKey[k] || []).filter(function (r) { return !used[r.id]; });
+        var same = cand.filter(function (r) { return r.ico && r.ico === a.ico; })[0];
+        if (same) { used[same.id] = true; return; } /* stejná firma, nové číslo provozovny */
+        if (cand.length) { used[cand[0].id] = true; created.push(mkEvent('najemce', a, cand[0], today)); return; }
+        for (var i = 0; i < closed.length; i++) {
+          var c = closed[i];
+          if (c.key === k && c.ico !== a.ico && daysBetween(c.d, today) <= win) {
+            closed.splice(i, 1);
+            events = events.filter(function (e) { return e.id !== c.eventId; });
+            created.push(mkEvent('najemce', a, c, today));
+            return;
+          }
+        }
+        created.push(mkEvent('nova', a, null, today));
+      });
+
+      removed.forEach(function (r) {
+        if (used[r.id]) return;
+        var k = addrKey(r.street);
+        var pair = events.filter(function (e) {
+          return e.type === 'nova' && addrKey(e.street) === k && e.ico !== r.ico && daysBetween(e.d, today) <= win;
+        })[0];
+        if (pair) { pair.type = 'najemce'; pair.prevName = r.name; pair.prevIco = r.ico; return; }
+        var ev = mkEvent('zruseno', r, null, today);
+        ev.id = 'z-' + r.id;
+        created.push(ev);
+        closed.push({ id: r.id, key: k, ico: r.ico, name: r.name, d: today, eventId: ev.id });
+      });
+    }
+
+    events = created.concat(events).filter(function (e) { return daysBetween(e.d, today) <= keep; });
+    closed = closed.filter(function (c) { return daysBetween(c.d, today) <= win; });
+    return { state: { premises: curMap, events: events, closed: closed }, created: created };
+  }
+
+  return {
+    CATS: CATS, norm: norm, addrKey: addrKey, addrKeys: addrKeys, inferCat: inferCat, daysBetween: daysBetween,
+    parseCsv: parseCsv, detectColumns: detectColumns, rowsToPremises: rowsToPremises, applyDiff: applyDiff
+  };
+});

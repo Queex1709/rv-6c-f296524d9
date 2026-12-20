@@ -1,0 +1,101 @@
+name: Radar – aktualizace dat a nasazení
+
+on:
+  schedule:
+    - cron: '30 4 * * *'   # každý den 4:30 UTC (5:30 nebo 6:30 českého času)
+  workflow_dispatch:        # ruční spuštění tlačítkem Run workflow
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+# push (nasazení změn kódu) nesmí čekat na hodiny trvající synchronizaci, proto samostatné skupiny
+concurrency:
+  group: pages-${{ github.event_name == 'push' && 'deploy' || 'sync' }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Testy porovnání
+        run: for t in tests/*.test.js; do node "$t" || exit 1; done
+
+      # Při push (změna kódu) se jen nasadí web, dlouhá synchronizace běží denně a ručně.
+      # Synchronizace: výchozí je automat přes ARES (scripts/ares-scan.js).
+      # Když je nastavená proměnná SOURCE_URL (CSV od Vodafonu/dodavatele), použije se místo něj.
+      # Vypnout ji lze proměnnou SYNC=off (Settings → Secrets and variables → Actions → Variables).
+      - name: Synchronizace dat
+        if: ${{ vars.SYNC != 'off' && github.event_name != 'push' }}
+        timeout-minutes: 270
+        env:
+          MAX_MINUTES: '240'
+          MODE: ${{ vars.SOURCE_URL == '' && 'ares' || '' }}
+          SOURCE_URL: ${{ vars.SOURCE_URL }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
+        run: |
+          start=$(date +%s)
+          node scripts/sync.js || {
+            # druhý pokus jen při brzkém selhání (např. výpadek stahování), ne po hodinách běhu
+            if [ $(( $(date +%s) - start )) -lt 900 ]; then echo 'První pokus selhal brzy, opakuji za 90 s.'; sleep 90; MAX_MINUTES=200 node scripts/sync.js; else exit 1; fi
+          }
+
+      - name: AI třídění provozoven (Gemini)
+        if: ${{ vars.SYNC != 'off' && github.event_name != 'push' }}
+        continue-on-error: true
+        timeout-minutes: 30
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node scripts/ai-classify.js
+
+      - name: AI ověření nových provozoven (Gemini)
+        if: ${{ vars.SYNC != 'off' && github.event_name != 'push' }}
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node scripts/ai-verify.js
+
+      - name: Notifikace do mobilu (ntfy)
+        if: ${{ vars.SYNC != 'off' && github.event_name != 'push' }}
+        continue-on-error: true
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: node scripts/notify.js
+
+      - name: Uložit nová data do repozitáře
+        if: ${{ vars.SYNC != 'off' && github.event_name != 'push' }}
+        run: |
+          git config user.name "radar-bot"
+          git config user.email "radar-bot@users.noreply.github.com"
+          git add site/data state
+          git diff --cached --quiet || git commit -m "Aktualizace dat $(date -u +%F)"
+          git pull --rebase origin main
+          git push
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

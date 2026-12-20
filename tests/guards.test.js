@@ -9,7 +9,7 @@ function t(name, fn) { fn(); n++; console.log('ok  ' + name); }
 
 /* --- výpadky ARES a neúplné odpovědi --- */
 t('404 u známého IČO provozovny neruší hned', () => {
-  assert.deepStrictEqual(G.decideIco({ known: true, missing: true, found: 0, rows: 0, streak: 0 }), { action: 'keep', streak: 1 });
+  { const d = G.decideIco({ known: true, missing: true, found: 0, rows: 0, streak: 0 }); assert.deepStrictEqual([d.action, d.streak], ['keep', 1]); }
 });
 t('prázdná odpověď bez provozoven neruší hned (změna formátu API)', () => {
   assert.strictEqual(G.decideIco({ known: true, missing: false, found: 0, rows: 0, streak: 1 }).action, 'keep');
@@ -18,7 +18,7 @@ t('po třetí prázdné odpovědi se zánik uzná', () => {
   assert.strictEqual(G.decideIco({ known: true, missing: true, found: 0, rows: 0, streak: 2 }).action, 'apply');
 });
 t('platná odpověď vynuluje počítadlo', () => {
-  assert.deepStrictEqual(G.decideIco({ known: true, missing: false, found: 2, rows: 1, streak: 2 }), { action: 'apply', streak: 0 });
+  { const d = G.decideIco({ known: true, missing: false, found: 2, rows: 1, streak: 2 }); assert.deepStrictEqual([d.action, d.streak], ['apply', 0]); }
 });
 t('výslovně ukončené provozovny jsou důkaz zániku hned', () => {
   assert.strictEqual(G.decideIco({ known: true, missing: false, found: 2, rows: 0, streak: 0 }).action, 'apply');
@@ -69,4 +69,59 @@ t('stejná firma s novým číslem provozovny není změna nájemce', () => {
 t('záznam bez ulice nespadne', () => {
   assert.doesNotThrow(() => D.applyDiff(st([P('1', '111', 'A', 'Karlova 12')]), [P('1', '111', 'A', 'Karlova 12'), P('2', '', 'Bez adresy', '')], '2026-12-19'));
 });
+
+/* --- opravy po kontrole (pravidlo tří po dnech, přestěhování, úplnost povinné části, stav po schválení) --- */
+const base = { known: true, missing: true, found: 0, rows: 0, outside: 0 };
+t('tři prázdné odpovědi v jednom dni nejsou tři kontroly', () => {
+  let st = { streak: 0, last: '' };
+  for (let i = 0; i < 3; i++) { const d = G.decideIco(Object.assign({}, base, st, { today: '2026-12-21' })); assert.strictEqual(d.action, 'keep'); st = { streak: d.streak, last: d.last }; }
+  assert.strictEqual(st.streak, 1);
+});
+t('zánik až po třech RŮZNÝCH dnech', () => {
+  let st = { streak: 0, last: '' }, res = [];
+  ['2026-12-21', '2026-12-22', '2026-12-23'].forEach((day) => { const d = G.decideIco(Object.assign({}, base, st, { today: day })); res.push(d.action); st = { streak: d.streak, last: d.last }; });
+  assert.deepStrictEqual(res, ['keep', 'keep', 'apply']);
+});
+t('stejný den po dvou dnech nezvýší počítadlo na tři', () => {
+  const d = G.decideIco(Object.assign({}, base, { streak: 2, last: '2026-12-23', today: '2026-12-23' }));
+  assert.strictEqual(d.action, 'keep'); assert.strictEqual(d.streak, 2);
+});
+t('přestěhování mimo oblast (Praha 1 → Praha 3) není automatický zánik', () => {
+  const d = G.decideIco({ known: true, missing: false, found: 1, rows: 0, outside: 1, streak: 2, last: '2026-12-20', today: '2026-12-21' });
+  assert.strictEqual(d.action, 'keep'); assert.strictEqual(d.reason, 'mimo_oblast'); assert.strictEqual(d.streak, 0);
+});
+t('výslovně ukončená provozovna (nikde jinde aktivní) je zánik', () => {
+  const d = G.decideIco({ known: true, missing: false, found: 1, rows: 0, outside: 0, streak: 0, today: '2026-12-21' });
+  assert.strictEqual(d.action, 'apply'); assert.strictEqual(d.reason, 'ukonceno');
+});
+t('nález provozovny po dvou prázdných dnech vynuluje počítadlo', () => {
+  const d = G.decideIco({ known: true, missing: false, found: 1, rows: 1, outside: 0, streak: 2, last: '2026-12-22', today: '2026-12-23' });
+  assert.deepStrictEqual([d.action, d.streak], ['apply', 0]);
+});
+t('TEST 1: fronta 5000 povinných, dokončeno 500, chyb 0 = neúplný běh', () => {
+  const h = G.scanHealth({ calls: 500, errors: 0, queued: 5000, scanned: 500, mandatoryQueued: 5000, mandatoryDone: 500 });
+  assert.strictEqual(h.ok, false);
+});
+t('pomalý průchod sídel (crawl) se nedokončí a běh je přesto zdravý', () => {
+  const h = G.scanHealth({ calls: 40000, errors: 5, queued: 90000, scanned: 40000, mandatoryQueued: 1200, mandatoryDone: 1200 });
+  assert.strictEqual(h.ok, true);
+});
+t('povinná část dokončena z 94 % = neúplný běh, z 96 % je v pořádku', () => {
+  assert.strictEqual(G.scanHealth({ calls: 100, errors: 0, mandatoryQueued: 1000, mandatoryDone: 940 }).ok, false);
+  assert.strictEqual(G.scanHealth({ calls: 100, errors: 0, mandatoryQueued: 1000, mandatoryDone: 960 }).ok, true);
+});
+t('rozpracovaný stav skenu se bez schválení nestane platným', () => {
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'radar-')); const root = path.join(dir, 'state'); fs.mkdirSync(root);
+  const real = path.join(__dirname, '..', 'state', 'ares.json'); const nxt = real + '.next';
+  const had = fs.existsSync(real) ? fs.readFileSync(real) : null; const hadNext = fs.existsSync(nxt) ? fs.readFileSync(nxt) : null;
+  try {
+    fs.writeFileSync(real, '{"x":"platny"}'); fs.writeFileSync(nxt, '{"x":"rozpracovany"}');
+    assert.strictEqual(fs.readFileSync(real, 'utf8'), '{"x":"platny"}');          /* blokovaný běh: .next se nepovýší */
+    A.promoteState();
+    assert.strictEqual(fs.readFileSync(real, 'utf8'), '{"x":"rozpracovany"}');     /* schválený běh: povýší se */
+    assert.strictEqual(fs.existsSync(nxt), false);
+  } finally { if (had) fs.writeFileSync(real, had); else fs.rmSync(real, { force: true }); if (hadNext) fs.writeFileSync(nxt, hadNext); else fs.rmSync(nxt, { force: true }); }
+});
+
 console.log('\nHotovo, ' + n + ' testů pojistek prošlo.');

@@ -26,6 +26,8 @@ const FILE = path.join(ROOT, 'site', 'data', 'data.json');
 const CACHE = path.join(ROOT, 'state', 'geocache.json');
 const WANT = (process.env.DISTRICTS || 'P1,P2').split(',').map((s) => s.trim());
 
+/* Návratový kód 2 = běh byl zablokován pojistkou (neúplný sken nebo podezřele velká změna). Platná data zůstala beze změny; workflow další kroky nespustí. */
+const BLOCKED = 2;
 function today() { return new Date().toISOString().slice(0, 10); }
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
@@ -106,10 +108,10 @@ async function notify(created) {
     try { aresInfo = await require('./ares-scan.js').run(prev, today()); }
     catch (e) { S.source('ares', false, { note: e.message }); S.run({ ok: false, blocked: false, mode: 'ares', note: 'Sken ARES selhal: ' + e.message + ' Předchozí data zůstala beze změny.' }); throw e; }
     cur = aresInfo.cur;
-    const h = G.scanHealth({ calls: aresInfo.stats.calls, errors: aresInfo.stats.errors, queued: aresInfo.queued, scanned: aresInfo.scanned });
+    const h = G.scanHealth({ calls: aresInfo.stats.calls, errors: aresInfo.stats.errors, queued: aresInfo.queued, scanned: aresInfo.scanned, mandatoryQueued: aresInfo.mandatoryQueued, mandatoryDone: aresInfo.mandatoryDone });
     S.source('ros', aresInfo.rosRows > 1000000, { rows: aresInfo.rosRows, note: aresInfo.rosRows > 1000000 ? '' : 'Podezřele málo řádků' });
     S.source('ares', h.ok, { calls: aresInfo.stats.calls, errors: aresInfo.stats.errors, throttled: aresInfo.stats.throttled, scanned: aresInfo.scanned, held: aresInfo.stats.held, minutes: Math.round((Date.now() - t0) / 60000), note: h.problems.join('; ') });
-    if (!h.ok) { S.run({ ok: false, blocked: true, mode: 'ares', note: 'Neúplný sken, data nepřepsána: ' + h.problems.join('; ') }); console.error('Neúplný sken ARES, data se nepřepisují: ' + h.problems.join('; ')); return; }
+    if (!h.ok) { S.run({ ok: false, blocked: true, mode: 'ares', note: 'Neúplný sken, data nepřepsána: ' + h.problems.join('; ') }); console.error('Neúplný sken ARES, data se nepřepisují: ' + h.problems.join('; ')); process.exitCode = BLOCKED; return; }
   }
   const baseline = !Object.keys(prev.premises).length && !useAres;
   const out = D.applyDiff(prev, cur, today());
@@ -143,7 +145,7 @@ async function notify(created) {
   const mc = G.massChange(Object.keys(prev.premises).length, nZ, out.created.filter((e) => e.type !== 'zruseno').length);
   if (!baseline && mc.blocked) {
     const msg = 'Neobvykle velká změna, data nepřepsána a čeká se na kontrolu: ' + mc.reasons.join('; ') + '.';
-    console.error(msg); S.run({ ok: false, blocked: true, mode: useAres ? 'ares' : 'csv', zruseno: nZ, nove: nN, note: msg }); return;
+    console.error(msg); S.run({ ok: false, blocked: true, mode: useAres ? 'ares' : 'csv', zruseno: nZ, nove: nN, note: msg }); process.exitCode = BLOCKED; return;
   }
   const data = {
     demo: false, generated: new Date().toISOString(),
@@ -152,6 +154,7 @@ async function notify(created) {
   };
   fs.mkdirSync(path.dirname(FILE), { recursive: true });
   fs.writeFileSync(FILE, JSON.stringify(data));
+  if (useAres) require('./ares-scan.js').promoteState();   /* stav skenu se stane platným až teď, po schválení výsledku */
   const c = { nova: 0, najemce: 0, zruseno: 0 };
   out.created.forEach((e) => { c[e.type]++; });
   console.log(baseline ? 'První běh: uloženo jako výchozí stav, bez událostí.' : 'Nové: ' + c.nova + ', změna nájemce: ' + c.najemce + ', zrušeno: ' + c.zruseno + '.');

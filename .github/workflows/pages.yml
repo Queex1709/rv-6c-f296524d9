@@ -36,7 +36,9 @@ jobs:
       # Když je nastavená proměnná SOURCE_URL (CSV od Vodafonu/dodavatele), použije se místo něj.
       # Vypnout ji lze proměnnou SYNC=off (Settings → Secrets and variables → Actions → Variables).
       - name: Synchronizace dat
+        id: sync
         if: ${{ vars.SYNC != 'off' && github.event_name != 'push' }}
+        continue-on-error: true   # výsledek řídí následující kroky přes steps.sync.outcome; nakonec běh selže, je-li zablokován
         timeout-minutes: 270
         env:
           MAX_MINUTES: '240'
@@ -45,14 +47,17 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
         run: |
+          # návratové kódy: 0 = data uložena, 2 = běh zablokován pojistkou (neopakovat), jiný = chyba
           start=$(date +%s)
-          node scripts/sync.js || {
+          rc=0; node scripts/sync.js || rc=$?
+          if [ $rc -ne 0 ] && [ $rc -ne 2 ]; then
             # druhý pokus jen při brzkém selhání (např. výpadek stahování), ne po hodinách běhu
-            if [ $(( $(date +%s) - start )) -lt 900 ]; then echo 'První pokus selhal brzy, opakuji za 90 s.'; sleep 90; MAX_MINUTES=200 node scripts/sync.js; else exit 1; fi
-          }
+            if [ $(( $(date +%s) - start )) -lt 900 ]; then echo 'První pokus selhal brzy, opakuji za 90 s.'; sleep 90; rc=0; MAX_MINUTES=200 node scripts/sync.js || rc=$?; fi
+          fi
+          exit $rc
 
       - name: AI třídění provozoven (Gemini)
-        if: ${{ vars.SYNC != 'off' && github.event_name != 'push' }}
+        if: ${{ steps.sync.outcome == 'success' }}
         continue-on-error: true
         timeout-minutes: 30
         env:
@@ -60,7 +65,7 @@ jobs:
         run: node scripts/ai-classify.js
 
       - name: AI ověření nových provozoven (Gemini)
-        if: ${{ vars.SYNC != 'off' && github.event_name != 'push' }}
+        if: ${{ steps.sync.outcome == 'success' }}
         continue-on-error: true
         timeout-minutes: 15
         env:
@@ -68,7 +73,7 @@ jobs:
         run: node scripts/ai-verify.js
 
       - name: Notifikace do mobilu (ntfy)
-        if: ${{ vars.SYNC != 'off' && github.event_name != 'push' }}
+        if: ${{ steps.sync.outcome == 'success' }}
         continue-on-error: true
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
@@ -79,10 +84,17 @@ jobs:
         run: |
           git config user.name "radar-bot"
           git config user.email "radar-bot@users.noreply.github.com"
-          git add site/data state
-          git diff --cached --quiet || git commit -m "Aktualizace dat $(date -u +%F)"
-          git pull --rebase origin main
+          # po úspěchu se uloží data i stav; po zablokovaném či selhaném běhu jen záznam o stavu (platná data zůstávají)
+          if [ "${{ steps.sync.outcome }}" = "success" ]; then git add site/data state; else git add site/data/status.json; fi
+          git diff --cached --quiet || git commit -m "Aktualizace dat $(date -u +%F) (${{ steps.sync.outcome }})"
+          git pull --rebase --autostash origin main
           git push
+
+      - name: Zablokovaný nebo selhaný běh (nenasazovat)
+        if: ${{ steps.sync.outcome == 'failure' }}
+        run: |
+          echo '::error::Synchronizace byla zablokována pojistkou nebo selhala. Platná data zůstala beze změny a web se znovu nenasadí. Důvod je v site/data/status.json a v logu kroku Synchronizace dat.'
+          exit 1
 
       - uses: actions/configure-pages@v5
 

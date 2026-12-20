@@ -260,6 +260,7 @@ async function run(prev, today) {
   const wrapped = !restHi.length && !restLo.length && (seatHi.length + seatLo.length) > 0;
   (restHi.length || seatHi.length === 0 ? restHi : seatHi).forEach((i) => add(i, 'crawlHi'));
   (restLo.length || seatLo.length === 0 ? restLo : seatLo).forEach((i) => add(i, 'crawlLo'));
+  const mandatoryQueued = queue.filter((j) => j.kind === 'fresh' || j.kind === 'known').length; let mandatoryDone = 0;
   console.log('Fronta: ' + queue.length + ' IČO (limit ' + maxCalls + ' dotazů).');
 
   /* uzavřené/zachované provozovny */
@@ -275,6 +276,7 @@ async function run(prev, today) {
       const job = queue[pos++];
       const r = await fetchIco(job.ico);
       if (r.error) continue;                       /* zkusí se příště */
+      if (job.kind === 'fresh' || job.kind === 'known') mandatoryDone++;
       if (job.kind === 'crawlHi' && job.ico > maxHi) maxHi = job.ico;
       if (job.kind === 'crawlLo' && job.ico > maxLo) maxLo = job.ico;
       if (job.kind === 'fresh') st.fresh[job.ico] = today;
@@ -282,8 +284,11 @@ async function run(prev, today) {
       if (!r.missing) { ex = extractRows(r.json, job.ico, today); if (!ex.found) stats.empty++; }
       const prems = r.missing ? [] : rowsToPrem(ex.rows).filter((p) => wantDist.indexOf(p.dist) !== -1);
       /* prázdná odpověď nebo 404 u IČO, které provozovny mělo, nestačí k zániku: zrušení až po opakovaném prázdném výsledku */
-      const dec = G.decideIco({ known: !!prevBy[job.ico], missing: !!r.missing, found: ex.found, rows: prems.length, streak: st.miss[job.ico] || 0 });
-      if (dec.streak) st.miss[job.ico] = dec.streak; else delete st.miss[job.ico];
+      const m0 = st.miss[job.ico]; const m = typeof m0 === 'number' ? { n: m0, last: '' } : (m0 || { n: 0, last: '' });
+      const outside = ex.rows.length - prems.length;
+      const dec = G.decideIco({ known: !!prevBy[job.ico], missing: !!r.missing, found: ex.found, rows: prems.length, outside: outside, streak: m.n, last: m.last, today: today });
+      if (dec.streak) st.miss[job.ico] = { n: dec.streak, last: dec.last }; else delete st.miss[job.ico];
+      if (dec.reason === 'mimo_oblast') stats.outside = (stats.outside || 0) + 1;
       if (dec.action === 'keep') { stats.held++; continue; }
       result[job.ico] = prems; origin[job.ico] = job.kind;
       if (prems.length) st.known[job.ico] = today; else if (st.known[job.ico]) st.known[job.ico] = today;
@@ -318,12 +323,15 @@ async function run(prev, today) {
 
   Object.keys(st.miss).forEach((i) => { if (!prevBy[i]) delete st.miss[i]; });
   fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
-  fs.writeFileSync(STATE_FILE, JSON.stringify(st));
+  fs.writeFileSync(STATE_FILE + '.next', JSON.stringify(st));   /* platným se stane až po schválení výsledku (promoteState) */
   console.log('ARES: dotazů ' + stats.calls + ', bez záznamu ' + stats.notFound + ', chyb ' + stats.errors + ', odpovědí bez provozoven ' + stats.empty +
     ', zpomaleno kvůli odmítnutí ' + stats.throttled + 'x, kódy ' + JSON.stringify(stats.codes) + ', konečná rychlost ' + (1000 / rate.gap).toFixed(1) + '/s, prohledáno ' + Object.keys(result).length + ' IČO, tiše přidáno ' + silent + '.');
   if (stats.calls > 50 && stats.errors > stats.calls * 0.5) throw new Error('ARES odpovídá chybami u většiny dotazů, zkontrolujte ARES_BASE a dostupnost.');
   console.log('Pojistka: ' + stats.held + ' IČO s prázdnou odpovědí ponecháno beze změny (zánik až po ' + G.EMPTY_STREAK + ' opakováních).');
-  return { cur: cur, silent: silent, stats: stats, queued: queue.length, scanned: Object.keys(result).length, rosRows: rosRows };
+  return { cur: cur, silent: silent, stats: stats, queued: queue.length, scanned: Object.keys(result).length, mandatoryQueued: mandatoryQueued, mandatoryDone: mandatoryDone, rosRows: rosRows };
 }
 
-module.exports = { splitLine, run, extractRows, rowsToPrem, addressText, readRos };
+/* Po schválení výsledku (úplný sken, žádná podezřelá změna) se rozpracovaný stav stane platným. */
+function promoteState() { if (fs.existsSync(STATE_FILE + '.next')) fs.renameSync(STATE_FILE + '.next', STATE_FILE); }
+
+module.exports = { promoteState, splitLine, run, extractRows, rowsToPrem, addressText, readRos };

@@ -318,7 +318,7 @@
       list.map(function (x, i) {
         var e = x[0], age = Math.max(0, D.daysBetween(e.d, todayIso()));
         return '<a class="tli" href="' + mapUrl(e) + '" target="_blank" rel="noopener"><span class="rk">' + (i + 1) + '</span><span class="tb"><b>' + esc(e.name) + '</b><span>' + esc(e.street) + ' · ' + esc(distName(e.dist)) + '</span>' +
-          '<span class="tm">' + esc(catName(e)) + ' · ' + (e.type === 'najemce' ? 'změna nájemce' : 'nová provozovna') + ' · ' + (age === 0 ? 'dnes' : 'před ' + age + ' dny') + '</span></span>' + (isHot(e) ? '<span class="hottag">HORKÝ</span>' : '') + '</a>';
+          '<span class="tm">' + esc(catName(e)) + ' · ' + (e.type === 'najemce' ? 'změna nájemce' : 'nová provozovna') + ' · ' + (age === 0 ? 'dnes' : age === 1 ? 'včera' : 'před ' + age + ' dny') + '</span></span>' + (isHot(e) ? '<span class="hottag">HORKÝ</span>' : '') + '</a>';
       }).join('') + '</div></div>';
   }
   function renderCharts() {
@@ -369,8 +369,8 @@
     }
     var withD = prs.filter(distribOf).length;
     var pct = prs.length ? Math.round(withD / prs.length * 100) : 0;
-    var p1 = state.data.premises.filter(function (x) { return x.dist === 'P1'; }).length;
-    var p2 = state.data.premises.filter(function (x) { return x.dist === 'P2'; }).length;
+    var p1 = prs.filter(function (x) { return x.dist === 'P1'; }).length;
+    var p2 = prs.filter(function (x) { return x.dist === 'P2'; }).length;
     var totalSub = (state.district === 'all' ? 'P1: ' + fmtNum(p1) + ' · P2: ' + fmtNum(p2) : distName(state.district)) + ' · distribuce ' + pct + ' %';
     var a = 'aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
     function card(title, style, svg, num, sub) {
@@ -394,7 +394,7 @@
       card('Nové provozovny (7 dní)', 'background:var(--accent-soft);color:var(--accent)', '<svg ' + a + '><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M12 13v4M10 15h4"/></svg>', wkNew.length, split(wkNew, 'Za posledních 7 dní')) +
       card('Změna nájemce na stejné adrese', 'background:var(--amber-soft);color:var(--amber-ink)', '<svg ' + a + '><path d="M4 8h14l-3-3"/><path d="M20 16H6l3 3"/></svg>', wkSwap.length, split(wkSwap, 'Za posledních 7 dní')) +
       card('Nové leady bez naší distribuce', 'background:var(--blue-soft);color:var(--blue)', '<svg ' + a + '><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>', open.length, 'Sem poslat OZ jako první') +
-      card('Celkem sledovaných POS', 'background:var(--gray-soft);color:var(--gray-ink)', '<svg ' + a + '><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>', fmtNum(prs.length), totalSub) +
+      card(state.noOffice ? 'POS bez kanceláří a hotelů' : 'Celkem sledovaných POS', 'background:var(--gray-soft);color:var(--gray-ink)', '<svg ' + a + '><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>', fmtNum(prs.length), totalSub) +
       '<div class="card act"><div class="h"><div>Aktivita za posledních 14 dní <span class="sub" style="font-weight:500">· <span style="color:var(--accent)">■</span> nové provozovny <span style="color:#F0A63C">■</span> změny nájemce</span></div></div><div class="bars">' + bars + '</div><div class="bars-l">' + labels + '</div></div>';
   }
 

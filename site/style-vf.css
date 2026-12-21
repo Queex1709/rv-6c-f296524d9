@@ -135,3 +135,35 @@ html[data-theme=dark] .sub span[style*="F0A63C"]{color:#CDD0D3!important}
   .brand{gap:8px}
   .hbtn{padding:0 10px;font-size:14px}
 }
+
+/* vzhled 2: značka (špendlík) v hlavičce, ploché shluky na mapě, červený puls, větší důraz na nadpisy sekcí */
+.logo svg{stroke:none;stroke-width:0;width:26px;height:auto}
+.cl{background:#E60000;border:2px solid #fff;box-shadow:none;font-weight:800}
+.cl.m{background:#BD0000}
+.cl.l{background:#25282B}
+html[data-theme=dark] .cl{border-color:#17191B}
+.pulse{border-color:#E60000;background:rgba(230,0,0,.14)}
+.leaflet-popup-content-wrapper{border-radius:8px;box-shadow:var(--shadow-lg)}
+.panel>.h,.card>.h,.col .h{font-weight:800}
+.panel,.card.chart,.card.act{padding-top:20px;padding-bottom:20px}
+@media (max-width:700px){
+  .cards .card,html.m .cards .card{padding:14px 14px 16px}
+  .cards .card .num,html.m .cards .card .num{font-size:36px}
+  .cards .card .s,html.m .cards .card .s{display:none}
+  .topc{padding:16px}
+}
+
+/* přehled (nadpis, čísla, příležitosti, grafy) jen na záložce Změny; ostatní záložky začínají rovnou obsahem */
+body:not(.v-events) .top-row,body:not(.v-events) .cards,body:not(.v-events) .topleads,body:not(.v-events) .charts{display:none}
+body:not(.v-events) main .panel{margin-top:14px}
+#banner{margin-top:14px}
+.charts{margin-top:20px}
+@media (max-width:700px){ .tl .tli:nth-child(n+4){display:none} }
+html.m .tl .tli:nth-child(n+4){display:none}
+
+/* výzva k odemčení jen na Změnách; na telefonu mapa a tabule bez řádku s exportem */
+body:not(.v-events) #banner{display:none}
+@media (max-width:700px){ body.v-map .meta .btn, body.v-board .meta .btn{display:none} }
+html.m body.v-map .meta .btn,html.m body.v-board .meta .btn{display:none}
+
+@media (min-width:701px){ html:not(.m) .glass.legend{min-width:240px} }

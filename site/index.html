@@ -9,11 +9,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="vendor/leaflet.css?v=26">
-<link rel="stylesheet" href="vendor/MarkerCluster.css?v=26">
-<link rel="stylesheet" href="style.css?v=26">
-<link rel="stylesheet" href="style-m.css?v=26">
-<link rel="stylesheet" href="style-vf.css?v=26">
+<link rel="stylesheet" href="vendor/leaflet.css?v=27">
+<link rel="stylesheet" href="vendor/MarkerCluster.css?v=27">
+<link rel="stylesheet" href="style.css?v=27">
+<link rel="stylesheet" href="style-m.css?v=27">
+<link rel="stylesheet" href="style-vf.css?v=27">
 <script>
 /* motiv se nastaví hned, aby při načtení neblikal */
 (function () {
@@ -36,7 +36,7 @@ if(window.matchMedia('(pointer:coarse)').matches&&S&&S<=820&&L>=860){d.classList
   <div class="wrap">
     <div class="brand">
       <div class="logo">
-        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12L18 6"/></svg>
+        <svg aria-hidden="true" width="26" height="26" viewBox="100 64 312 388"><path d="M256 78C176 78 116 138 116 214c0 96 112 206 140 224 28-18 140-128 140-224C396 138 336 78 256 78Z" fill="#fff"/><circle cx="256" cy="212" r="88" fill="#25282B"/><path d="M256 212 L256 138 A74 74 0 0 1 320 175 Z" fill="#E60000"/><circle cx="256" cy="212" r="12" fill="#fff"/></svg>
       </div>
       <div>
         <div class="t1">Radar provozoven</div>
@@ -93,8 +93,6 @@ if(window.matchMedia('(pointer:coarse)').matches&&S&&S<=820&&L>=860){d.classList
   <section class="cards" id="cards" aria-label="Přehled"></section>
 
   <section class="topleads" id="topleads" aria-label="Nejlepší příležitosti"></section>
-
-  <section class="charts" id="charts" aria-label="Grafy"></section>
 
   <section class="panel" aria-label="Seznam a změny">
     <div class="filters" id="filters">
@@ -249,8 +247,10 @@ if(window.matchMedia('(pointer:coarse)').matches&&S&&S<=820&&L>=860){d.classList
     <div class="empty" id="empty" hidden><b>Nic neodpovídá filtru</b>Zkuste jinou městskou část, typ události nebo upravte hledaný výraz.</div>
   </section>
 
+  <section class="charts" id="charts" aria-label="Grafy"></section>
+
   <p class="foot" id="foot"></p>
-  <p class="foot" style="margin-top:0">Verze aplikace 26</p>
+  <p class="foot" style="margin-top:0">Verze aplikace 27</p>
 </main>
 
 <dialog id="instDlg" style="max-width:420px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:22px">
@@ -301,11 +301,13 @@ if(window.matchMedia('(pointer:coarse)').matches&&S&&S<=820&&L>=860){d.classList
   </div>
 </dialog>
 
-<script src="vendor/leaflet.js?v=26"></script>
-<script src="vendor/leaflet.markercluster.js?v=26"></script>
-<script src="vendor/xlsx.full.min.js?v=26"></script>
-<script src="diff.js?v=26"></script>
-<script src="app.js?v=26"></script>
-<script src="ai.js?v=26"></script>
+<script src="vendor/leaflet.js?v=27"></script>
+<script src="vendor/leaflet.markercluster.js?v=27"></script>
+<script src="vendor/xlsx.full.min.js?v=27"></script>
+<script src="diff.js?v=27"></script>
+<script src="app.js?v=27"></script>
+<script src="ai.js?v=27"></script>
+<script>/* na telefonu začíná legenda mapy sbalená, aby nezakrývala mapu */
+if (window.matchMedia('(max-width:700px)').matches || document.documentElement.classList.contains('m')) document.getElementById('legend').open = false;</script>
 </body>
 </html>

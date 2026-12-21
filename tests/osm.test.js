@@ -1,0 +1,15 @@
+'use strict';
+const assert = require('assert');
+const D = require('../site/diff.js');
+const { toPlace } = require('../scripts/osm.js');
+const p = (id, name, street, cat) => ({ id, name, street, cat, dist: 'P2', lat: 50.075, lon: 14.437 });
+const o = (id, name, street, cat) => ({ id: 'osm-' + id, name, street, cat, dist: 'P2', lat: 50.075, lon: 14.437 });
+const reg = [p('1', 'Nguyen Van Minh', 'Vinohradská 1234/48', 'vecerka'), p('2', 'EUROCHANGE, s.r.o.', 'Vinohradská 48', 'kancelar'), p('3', 'ABC Consulting', 'Mánesova 5', 'kancelar')];
+const m = D.matchOsm(reg, [o('n1', '', 'Vinohradská 48', 'vecerka'), o('n2', 'Eurochange', 'Vinohradská 48', 'smenarna'), o('n3', 'Tabák U Lva', 'Mánesova 5', 'tabak')]);
+assert.deepStrictEqual(m.upgrades, { 2: 'smenarna' }, 'firma se stejným názvem dostane kategorii z mapy');
+assert.deepStrictEqual(m.extras.map((x) => x.id), ['osm-n3'], 'neznámý obchod se přidá, spárované ne');
+assert.strictEqual(m.extras[0].src, 'osm');
+const t = toPlace({ type: 'node', id: 7, lat: 50.1, lon: 14.4, tags: { amenity: 'bureau_de_change', name: 'X', 'addr:street': 'Karlova', 'addr:streetnumber': '5', 'addr:conscriptionnumber': '180' } }, 'P1');
+assert.strictEqual(t.street, 'Karlova 180/5'); assert.strictEqual(t.cat, 'smenarna');
+assert.strictEqual(toPlace({ type: 'node', id: 8, tags: { shop: 'bakery' }, lat: 1, lon: 1 }, 'P1'), null);
+console.log('OK   mapa obchodů: párování, doplnění kategorie, nové obchody');

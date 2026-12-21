@@ -1,0 +1,59 @@
+'use strict';
+/* Skutečné obchody z OpenStreetMap (Praha 1 a 2): večerky, tabáky a trafiky, suvenýry, směnárny, mobily.
+   Data © přispěvatelé OpenStreetMap, licence ODbL. Když server neodpoví nebo vrátí podezřele málo,
+   zůstane předchozí soubor a aplikace běží dál. */
+const fs = require('fs');
+const path = require('path');
+
+const OUT = path.join(__dirname, '..', 'site', 'data', 'osm.json');
+const URL_ = process.env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter';
+const SHOPS = { convenience: 'vecerka', supermarket: 'potraviny', tobacco: 'tabak', 'e-cigarette': 'tabak', kiosk: 'tabak', newsagent: 'tabak',
+  gift: 'suvenyry', souvenir: 'suvenyry', mobile_phone: 'obchod' };
+
+function query(district) {
+  const re = '^(' + Object.keys(SHOPS).join('|') + ')$';
+  return '[out:json][timeout:90];area["boundary"="administrative"]["name"="' + district + '"]->.a;' +
+    '(nwr(area.a)["shop"~"' + re + '"];nwr(area.a)["amenity"="bureau_de_change"];);out tags center;';
+}
+/* prvek Overpass -> záznam aplikace; null = nepoužitelný */
+function toPlace(el, dist) {
+  const t = el.tags || {};
+  const cat = t.amenity === 'bureau_de_change' ? 'smenarna' : SHOPS[t.shop];
+  const lat = el.lat !== undefined ? el.lat : el.center && el.center.lat;
+  const lon = el.lon !== undefined ? el.lon : el.center && el.center.lon;
+  if (!cat || typeof lat !== 'number' || typeof lon !== 'number') return null;
+  const no = [t['addr:conscriptionnumber'], t['addr:streetnumber']].filter(Boolean).join('/') || t['addr:housenumber'] || '';
+  const street = [t['addr:street'] || t['addr:place'] || '', no].filter(Boolean).join(' ');
+  return { id: 'osm-' + el.type[0] + el.id, name: t.name || t.brand || t.operator || '', street: street,
+    psc: String(t['addr:postcode'] || '').replace(/\s/g, ''), dist: dist, cat: cat, lat: +lat.toFixed(5), lon: +lon.toFixed(5) };
+}
+
+async function ask(q) {
+  let last;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const r = await fetch(URL_, { method: 'POST', headers: { 'User-Agent': 'radar-provozoven (github actions)', 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(120000) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      if (j.remark && /error|timed out/i.test(j.remark)) throw new Error(j.remark);
+      return j.elements || [];
+    } catch (e) { last = e; await new Promise((res) => setTimeout(res, 20000 * (i + 1))); }
+  }
+  throw last;
+}
+
+async function main() {
+  const places = [], seen = {};
+  for (const [district, code] of [['Praha 1', 'P1'], ['Praha 2', 'P2']]) {
+    (await ask(query(district))).forEach((el) => { const p = toPlace(el, code); if (p && !seen[p.id]) { seen[p.id] = 1; places.push(p); } });
+  }
+  let old = 0;
+  try { old = JSON.parse(fs.readFileSync(OUT, 'utf8')).places.length; } catch (e) { old = 0; }
+  if (places.length < 30 || (old && places.length < old * 0.6)) throw new Error('podezřele málo obchodů: ' + places.length + ' (minule ' + old + ')');
+  fs.writeFileSync(OUT, JSON.stringify({ at: new Date().toISOString(), source: '© OpenStreetMap contributors (ODbL)', places: places }));
+  const by = places.reduce((o, p) => { const k = p.dist + ':' + p.cat; o[k] = (o[k] || 0) + 1; return o; }, {});
+  console.log('::notice title=OSM::' + places.length + ' obchodů, s adresou ' + places.filter((p) => p.street).length + ', ' + JSON.stringify(by));
+}
+
+module.exports = { toPlace, query };
+if (require.main === module) main().catch((e) => { console.log('::warning title=OSM::Mapa obchodů se neaktualizovala: ' + e.message); process.exit(1); });

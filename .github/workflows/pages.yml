@@ -80,6 +80,12 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
         run: node scripts/notify.js
 
+      # skutečné obchody z OpenStreetMap; běží i při push, při výpadku zůstane předchozí soubor
+      - name: Obchody z OpenStreetMap
+        continue-on-error: true
+        timeout-minutes: 12
+        run: node scripts/osm.js
+
       - name: Uložit nová data do repozitáře
         if: ${{ vars.SYNC != 'off' && github.event_name != 'push' }}
         run: |

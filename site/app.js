@@ -34,8 +34,8 @@
   function fmtDate(iso) { return (+iso.slice(8, 10)) + '. ' + (+iso.slice(5, 7)) + '. ' + iso.slice(0, 4); }
   function fmtNum(n) { return Number(n).toLocaleString('cs-CZ'); }
   function distName(d) { return d === 'P1' ? 'Praha 1' : (d === 'P2' ? 'Praha 2' : '—'); }
-  function mapUrl(x) { return 'https://mapy.cz/zakladni?q=' + encodeURIComponent(x.street + (x.psc ? ', ' + x.psc : '') + ' Praha'); }
-  function icpOf(id) { var s = String(id).replace(/^z-/, ''); return /@/.test(s) ? '' : s; }
+  function mapUrl(x) { if (x.src === 'osm' && x.street.indexOf('bez adresy') === 0) return 'https://mapy.cz/zakladni?q=' + x.lat + '%2C' + x.lon; return 'https://mapy.cz/zakladni?q=' + encodeURIComponent(x.street + (x.psc ? ', ' + x.psc : '') + ' Praha'); }
+  function icpOf(id) { var s = String(id).replace(/^z-/, ''); return /@|^osm-/.test(s) ? '' : s; }
   function naceText(x) {
     if (x.nace === 'ČNB') return 'Směnárna – licence ČNB';
     if (x.nace) return 'CZ-NACE ' + x.nace + (NACE_TXT[x.nace] ? ' – ' + NACE_TXT[x.nace] : '');
@@ -45,6 +45,8 @@
   /* kategorie: AI určení (jen s jistotou vysoká/střední) má přednost před pravidly */
   var SHOPCATS = { vecerka: 1, potraviny: 1, delikatesy: 1, tabak: 1, suvenyry: 1, smenarna: 1, vietnamska: 1, obchod: 1, stravovani: 1, ovoce: 1, pecivo: 1, napoje: 1 };
   function effCat(x) {
+    if (x.osmCat) return x.osmCat; /* mapa říká, co se v obchodě opravdu prodává */
+    if (x.src === 'osm') return x.cat;
     var a = state.aity && state.aity[x.id];
     if (!a || a.j === 'n' || !CATS[a.k] || a.k === 'ostatni') return x.cat;
     if ((x.cat === 'kancelar' || x.cat === 'ubytovani') && !(a.j === 'v' && SHOPCATS[a.k])) return x.cat;
@@ -121,6 +123,18 @@
   function loadStatus() {
     return fetch('data/status.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { state.status = j; }).catch(function () { state.status = null; });
   }
+  /* obchody z OpenStreetMap: jen k datům ze serveru, neukládají se a nevytvářejí události */
+  function loadOsm() {
+    return fetch('data/osm.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  }
+  function addOsm(osm) {
+    if (!osm || !osm.places || state.mode !== 'github' || !state.data.premises.length) return;
+    var m = D.matchOsm(state.data.premises, osm.places);
+    state.data.premises.forEach(function (p) { if (m.upgrades[p.id]) p.osmCat = m.upgrades[p.id]; });
+    state.data.premises = state.data.premises.concat(m.extras);
+    state.osmAdded = m.extras.length;
+  }
+  function osmTag(x) { return x.src === 'osm' ? ' <span class="aitag" title="Obchod je v mapě OpenStreetMap, v registru jsme ho na této adrese nenašli">z mapy</span>' : ''; }
   function renderStatus() {
     var el = $('srcStatus'); if (!el) return;
     var st = state.status, names = { ros: 'ČSÚ – registr osob (nové firmy)', ares: 'ARES – provozovny', ruian: 'RÚIAN – souřadnice', ai: 'AI třídění (Gemini)' };
@@ -450,7 +464,7 @@
     $('posRows').innerHTML = shown.map(function (p) {
       var ev = state.evByPrem[p.id];
       return '<div class="row" role="row">' +
-        '<div role="cell" style="min-width:0"><div class="b">' + esc(p.name) + '</div><div class="sub num-t">IČO ' + esc(p.ico || '—') + (icpOf(p.id) ? ' · IČP ' + esc(icpOf(p.id)) : '') + '</div>' +
+        '<div role="cell" style="min-width:0"><div class="b">' + esc(p.name) + osmTag(p) + '</div><div class="sub num-t">IČO ' + esc(p.ico || '—') + (icpOf(p.id) ? ' · IČP ' + esc(icpOf(p.id)) : '') + '</div>' +
           (ev ? '<div style="margin-top:2px">' + typeBadge(ev, true) + '</div>' : '') + '</div>' +
         '<div role="cell" style="min-width:0"><div style="font-weight:500">' + esc(p.street) + '</div><div class="sub">' + esc(p.psc || '') + '</div>' + mapLink(p) + '</div>' +
         '<div role="cell" style="min-width:0"><div class="b">' + catHtml(p) + '</div><div class="sub">' + esc(naceText(p)) + '</div></div>' +
@@ -486,7 +500,7 @@
   }
   function popupHtml(p, ev) {
     var gm = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.street + ', ' + (p.psc || '') + ' Praha');
-    return '<div class="pop"><div class="nm">' + esc(p.name) + '</div><div class="sub num-t">IČO ' + esc(p.ico || '—') + (icpOf(p.id) ? ' · IČP ' + esc(icpOf(p.id)) : '') + '</div>' +
+    return '<div class="pop"><div class="nm">' + esc(p.name) + osmTag(p) + '</div><div class="sub num-t">IČO ' + esc(p.ico || '—') + (icpOf(p.id) ? ' · IČP ' + esc(icpOf(p.id)) : '') + '</div>' +
       '<div class="ad">' + esc(p.street) + ', ' + esc(distName(p.dist)) + '</div><div class="sub">' + catHtml(p) + (naceText(p) ? ' · ' + esc(naceText(p)) : '') + '</div>' +
       '<div class="irow" style="margin-top:8px">' + distBadge(p, true) + (ev ? typeBadge(ev, true) : '') + '</div>' +
       (ev && ev.type === 'najemce' && ev.prevName ? '<div class="prev">Dříve: ' + esc(ev.prevName) + '</div>' : '') +
@@ -564,7 +578,7 @@
     tag.className = 'tag' + (d.demo ? ' demo' : '');
     tag.textContent = d.demo ? 'Ukázková data: firmy, IČO a polohy jsou smyšlené' : fmtNum(d.premises.length) + ' POS · ' + fmtNum(d.events.length) + ' událostí';
     var sh = state.shared ? 'Sdílený seznam distribuce: ' + state.shared.source + ' (' + fmtNum(state.shared.count) + ' míst, ' + fmtDate(state.shared.at) + '). ' : '';
-    $('foot').textContent = sh + (state.distrib
+    $('foot').textContent = (state.osmAdded ? 'Obchody označené „z mapy“: © přispěvatelé OpenStreetMap (ODbL). ' : '') + sh + (state.distrib
       ? 'Seznam distribuce: ' + state.distrib.name + ' (' + fmtNum(state.distrib.count) + ' záznamů, nahráno ' + fmtDate(String(state.distrib.at).slice(0, 10)) + '). Zůstává jen v tomto prohlížeči.'
       : (d.demo ? 'U ukázkových dat je distribuce vymyšlená.' : (state.shared ? '' : 'Seznam distribuce zatím není nahrán (Data a import).')));
     var b = $('banner');
@@ -750,7 +764,7 @@
 
   function resetLocal() {
     kvDel('local'); kvDel('statuses'); state.statuses = {}; pending = null;
-    return loadRemote().then(function (d) { state.data = d; state.mode = d.demo ? 'demo' : 'github'; }).catch(function () { state.data = { premises: [], events: [], closed: [], demo: false }; state.mode = 'github'; })
+    return Promise.all([loadRemote(), loadOsm()]).then(function (v) { var d = v[0]; state.data = d; state.mode = d.demo ? 'demo' : 'github'; addOsm(v[1]); }).catch(function () { state.data = { premises: [], events: [], closed: [], demo: false }; state.mode = 'github'; })
       .then(function () { prepare(); render(); show($('resReset'), 'Nahraná data a stavy oslovení byly smazány.'); });
   }
   function resetDist() {
@@ -891,12 +905,12 @@
 
   /* ---------- start ---------- */
   function init() {
-    Promise.all([kvGet('local'), kvGet('statuses'), kvGet('distrib'), kvGet('lastSeen'), loadShared(), loadStatus()]).then(function (v) {
+    Promise.all([kvGet('local'), kvGet('statuses'), kvGet('distrib'), kvGet('lastSeen'), loadShared(), loadStatus(), loadOsm()]).then(function (v) {
       state.statuses = v[1] || {};
       if (v[2]) state.distrib = { icos: new Set(v[2].icos), keys: new Set(v[2].keys), name: v[2].name, at: v[2].at, count: v[2].count };
       state.lastSeen = v[3] || null;
       if (v[0]) { state.data = v[0]; state.mode = 'local'; return; }
-      return loadRemote().then(function (d) { state.data = d; state.mode = d.demo ? 'demo' : 'github'; })
+      return loadRemote().then(function (d) { state.data = d; state.mode = d.demo ? 'demo' : 'github'; addOsm(v[6]); })
         .catch(function () { state.data = { premises: [], events: [], closed: [], demo: false }; state.mode = 'github'; state.banner = 'Data se nepodařilo načíst. Zkontrolujte připojení nebo nahrajte seznam v části Data a import.'; });
     }).then(function () {
       prepare();

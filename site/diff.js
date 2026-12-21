@@ -46,13 +46,30 @@
     return (name + ' ' + num).trim();
   }
 
+  /* Hledání: musí sedět všechna slova, v libovolném pořadí a bez ohledu na diakritiku.
+     Krátké číslo (do 4 číslic) je číslo domu, takže se hledá jen v adrese a od začátku čísla. */
+  function matchQuery(q, x, extra) {
+    var words = norm(q).replace(/(\d{3}) (\d{2})(?!\d)/g, '$1$2').split(/[\s,.;]+/).filter(Boolean);
+    if (!words.length) return true;
+    var street = norm(x.street);
+    var hay = norm([x.name, x.street, x.psc, x.ico, /@/.test(String(x.id)) ? '' : String(x.id).replace(/^z-/, ''), x.dist === 'P1' ? 'praha1' : 'praha2', extra, x.prevName].join(' '));
+    var district = x.dist === 'P1' ? '1' : '2';
+    for (var i = 0; i < words.length; i++) {
+      var w = words[i];
+      if (w === 'praha' && words[i + 1] === district) { i++; continue; }
+      if (/^\d{1,4}[a-z]?$/.test(w)) { if (!new RegExp('(^|[^0-9])' + w + '($|[^0-9])').test(street)) return false; }
+      else if (hay.indexOf(w) === -1) return false;
+    }
+    return true;
+  }
+
   /* Kategorie provozovny z názvu, oboru (předmět podnikání; více živností odděleno „;“) a NACE.
      Pořadí: konkrétní zboží → stravování → ubytování → osobní služby → prodej → kancelář (první živnost) → ostatní. */
   function inferCat(nace, name, obor) {
     var first = norm(String(obor || '').split(';')[0]);
     var n = norm(name) + ' ' + norm(obor);
     var c = String(nace || '').replace(/[^0-9.]/g, '');
-    if (/smenarn|exchange/.test(n)) return 'smenarna';
+    if (/smenarn|exchange|eurochange|interchange/.test(n)) return 'smenarna';
     if (/tabak|tobacco/.test(n) || c.indexOf('47.26') === 0) return 'tabak';
     if (/suvenyr|souvenir/.test(n)) return 'suvenyry';
     if (c.indexOf('47.21') === 0 || /ovoce|zelenin/.test(n)) return 'ovoce';
@@ -280,7 +297,7 @@
   }
 
   return {
-    CATS: CATS, norm: norm, addrKey: addrKey, addrKeys: addrKeys, inferCat: inferCat, daysBetween: daysBetween,
+    CATS: CATS, norm: norm, matchQuery: matchQuery, addrKey: addrKey, addrKeys: addrKeys, inferCat: inferCat, daysBetween: daysBetween,
     parseCsv: parseCsv, detectColumns: detectColumns, rowsToPremises: rowsToPremises, applyDiff: applyDiff
   };
 });

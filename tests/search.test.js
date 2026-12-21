@@ -1,0 +1,10 @@
+'use strict';
+const assert = require('assert');
+const D = require('../site/diff.js');
+const x = { id: '1000000001', ico: '12345678', name: 'Potraviny U Růže s.r.o.', street: 'Vinohradská 1234/48', psc: '12000', dist: 'P2' };
+const ok = (q) => assert.strictEqual(D.matchQuery(q, x, 'Večerka / minimarket'), true, q);
+const no = (q) => assert.strictEqual(D.matchQuery(q, x, 'Večerka / minimarket'), false, q);
+ok(''); ok('vinohradska 48'); ok('48 vinohradská'); ok('ruze vecerka'); ok('vecerka praha 2'); ok('120 00'); ok('12345678'); ok('1000000001'); ok('Vinohradská 1234');
+no('vinohradska 4'); no('vinohradska 23'); no('praha 1'); no('tabak vinohradska');
+assert.strictEqual(D.inferCat ? D.inferCat('', 'EUROCHANGE, s.r.o.', 'Poradenská činnost') : 'smenarna', 'smenarna');
+console.log('OK   hledání: slova v libovolném pořadí, číslo domu, obor, PSČ, IČO');

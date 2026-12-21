@@ -92,9 +92,8 @@
     });
   }
 
-  var keyCache = new WeakMap(), hayCache = new WeakMap();
+  var keyCache = new WeakMap();
   function keyOf(x) { var k = keyCache.get(x); if (k === undefined) { k = D.addrKey(x.street); keyCache.set(x, k); } return k; }
-  function hayOf(x) { var h = hayCache.get(x); if (h === undefined) { h = D.norm(x.name + ' ' + x.street + ' ' + x.ico + ' ' + icpOf(x.id)); hayCache.set(x, h); } return h; }
 
   /* Sdílený seznam od Kláry se páruje podle adresy. V jedné budově bývá desítky firem, proto se za naše místo
      označí jen prodejní místa na dané adrese (kanceláře a ubytování ne) a při větším počtu jen ta s prodejním oborem. */
@@ -242,19 +241,19 @@
   function isHot(e) { return leadScore(e) >= 60; }
   function hotTag(e) { return isHot(e) ? ' <span class="hottag" title="Čerstvý lead v zajímavém oboru bez naší distribuce">HORKÝ</span>' : ''; }
   function pass(x, withType) {
-    if (isOffice(x)) return false;
+    var icoQuery = /^\s*\d{8}\s*$/.test(state.q); /* přesné IČO se najde i mezi kancelářemi a hotely */
+    if (!icoQuery && isOffice(x)) return false;
     if (state.hot || state.week) {
       var ev0 = x.type ? x : state.evByPrem[x.id];
       if (!ev0) return false;
       if (state.hot && !isHot(ev0)) return false;
-      if (state.week && ev0.d < addDays(todayIso(), -7)) return false;
+      if (state.week && ev0.d < addDays(todayIso(), -6)) return false;
     }
     if (state.district !== 'all' && x.dist !== state.district) return false;
     if (state.cat !== 'all' && effCat(x) !== state.cat) return false;
     if (state.dist !== 'all' && (state.dist === 'yes') !== distribOf(x)) return false;
     if (withType && state.type !== 'all' && x.type !== state.type) return false;
-    var q = D.norm(state.q);
-    if (q && hayOf(x).indexOf(q) === -1) return false;
+    if (state.q && !D.matchQuery(state.q, x, catName(x))) return false;
     return true;
   }
   function filteredEvents() { return state.data.events.filter(function (e) { return pass(e, true); }); }
@@ -612,6 +611,7 @@
       var pp = filteredPremises(); renderPos(pp); count = pp.length; total = state.data.premises.length;
       text = 'Zobrazeno ' + fmtNum(Math.min(count, state.posLimit)) + ' z ' + fmtNum(count) + ' míst (celkem ' + fmtNum(total) + ')';
     }
+    if (state.q && (v === 'events' || v === 'board')) text += ' · v záložce Všechna POS odpovídá ' + fmtNum(filteredPremises().length) + ' míst';
     $('resultText').textContent = text;
     $('empty').hidden = !(count === 0 && v !== 'board' && v !== 'ai');
     if (v === 'board' || v === 'ai') $('empty').hidden = true;

@@ -170,10 +170,11 @@ async function downloadResumable(url, file) {
   }
   throw new Error('Stažení ROS selhalo: ' + (lastErr && lastErr.message));
 }
-async function openRos() {
-  if (process.env.ROS_FILE) return { stream: fs.createReadStream(process.env.ROS_FILE, 'utf8'), done: () => {} };
-  const tmp = path.join(os.tmpdir(), 'radar-ros.' + (/\.zip(\?|$)/i.test(ROS_URL) ? 'zip' : 'csv'));
-  await downloadResumable(ROS_URL, tmp);
+async function openRos(url, local, label) {
+  url = url || ROS_URL; local = local === undefined ? process.env.ROS_FILE : local;
+  if (local) return { stream: fs.createReadStream(local, 'utf8'), done: () => {} };
+  const tmp = path.join(os.tmpdir(), 'radar-' + (label || 'ros') + '.' + (/\.zip(\?|$)/i.test(url) ? 'zip' : 'csv'));
+  await downloadResumable(url, tmp);
   if (/\.zip$/.test(tmp)) {
     const p = spawn('unzip', ['-p', tmp]); p.stdout.setEncoding('utf8');
     return { stream: p.stdout, done: () => fs.rmSync(tmp, { force: true }) };
@@ -232,6 +233,39 @@ async function readRos(today) {
   return { fresh: fresh, seatHi: seatHi, seatLo: seatLo, rows: n };
 }
 
+/* ---------- seznam všech provozoven z registru osob (měsíční) ----------
+   Zachytí i firmy se sídlem mimo Prahu 1 a 2, které tu mají provozovnu. Vrací [{ ico, since }], nejnovější zahájení první. */
+const PROV_URL = process.env.ROS_PROV_URL || 'https://opendata.csu.gov.cz/soubory/od/od_ros01/ros02_data.csv';
+const PROV_AREA = /Praha ?[12](?![0-9])|(^|[^0-9])(11[08]|12[018]) ?[0-9]{2}[ ,]+Praha/i;
+async function readProvozovny(today) {
+  const src = await openRos(PROV_URL, process.env.ROS_PROV_FILE || '', 'provozovny');
+  const rl = readline.createInterface({ input: src.stream, crlfDelay: Infinity });
+  let idx = null, delim = ',', rows = 0;
+  const by = {};
+  for await (const line of rl) {
+    if (!line) continue;
+    if (!idx) {
+      const clean = line.replace(/^\uFEFF/, '');
+      delim = clean.split(';').length > clean.split(',').length ? ';' : ',';
+      const H = splitLine(clean, delim).map(hn);
+      idx = { ico: H.indexOf('ico'), from: H.indexOf('datzah'), to: H.indexOf('datukon'), adr: H.indexOf('ptextadr') };
+      if (idx.ico < 0 || idx.adr < 0) throw new Error('neznámé sloupce: ' + clean.slice(0, 200));
+      continue;
+    }
+    rows++;
+    const f = splitLine(line, delim);
+    const to = idx.to >= 0 ? String(f[idx.to] || '').slice(0, 10) : '';
+    if (/^\d{4}-\d\d-\d\d$/.test(to) && to < today) continue;
+    if (!PROV_AREA.test(f[idx.adr] || '')) continue;
+    const ico = pad8(f[idx.ico] || '');
+    if (!ico) continue;
+    const since = idx.from >= 0 ? String(f[idx.from] || '').slice(0, 10) : '';
+    if (!by[ico] || since > by[ico]) by[ico] = since;
+  }
+  src.done();
+  return { rows: rows, list: Object.keys(by).map((ico) => ({ ico: ico, since: by[ico] })).sort((a, b) => (a.since < b.since ? 1 : -1)) };
+}
+
 /* ---------- hlavní běh ---------- */
 /* prev = { premises: {id: premise} }; vrací { cur: [premise], silent: počet tiše přidaných, stats } */
 async function run(prev, today) {
@@ -254,6 +288,20 @@ async function run(prev, today) {
     if (!last || last <= addDays(today, -every)) add(f.ico, 'fresh');
   });
   Object.keys(st.known).forEach((i) => { if (st.known[i] <= addDays(today, -3)) add(i, 'known'); });
+  /* seznam provozoven: firmy s provozovnou v P1/P2, které ještě nesledujeme. Znovu až po 30 dnech nebo při novějším zahájení.
+     Výpadek tohoto zdroje sken neblokuje. */
+  st.prov = st.prov || {};
+  if (!process.env.SCAN_ICO && (!process.env.ROS_FILE || process.env.ROS_PROV_FILE)) {
+    try {
+      const pr = await readProvozovny(today);
+      let n = 0;
+      pr.list.forEach((x) => {
+        const last = st.prov[x.ico];
+        if (!st.known[x.ico] && (!last || last <= addDays(today, -30) || x.since > last) && !queued[x.ico]) { add(x.ico, 'prov'); n++; }
+      });
+      console.log('::notice title=Provozovny ROS::řádků ' + pr.rows + ', firem s provozovnou v P1/P2 ' + pr.list.length + ', z toho dosud nesledovaných ve frontě ' + n);
+    } catch (e) { console.log('::warning title=Provozovny ROS::seznam provozoven se nenačetl: ' + e.message); }
+  }
   /* pomalý průchod sídel v P1/P2: nejdřív obor (obchod, stravování, služby), pak ostatní; každá skupina má vlastní kurzor */
   const cur0 = { hi: st.cursorHi || '', lo: st.cursorLo || st.cursor || '' };
   const restHi = seatHi.filter((i) => i > cur0.hi), restLo = seatLo.filter((i) => i > cur0.lo);
@@ -280,6 +328,7 @@ async function run(prev, today) {
       if (job.kind === 'crawlHi' && job.ico > maxHi) maxHi = job.ico;
       if (job.kind === 'crawlLo' && job.ico > maxLo) maxLo = job.ico;
       if (job.kind === 'fresh') st.fresh[job.ico] = today;
+      if (job.kind === 'prov') st.prov[job.ico] = today;
       let ex = { found: 0, rows: [] };
       if (!r.missing) { ex = extractRows(r.json, job.ico, today); if (!ex.found) stats.empty++; }
       const prems = r.missing ? [] : rowsToPrem(ex.rows).filter((p) => wantDist.indexOf(p.dist) !== -1);
@@ -312,7 +361,7 @@ async function run(prev, today) {
     result[ico].forEach((p) => {
       const isNew = !prev.premises[p.id];
       /* při průchodu starých firem se dávno existující provozovny uloží potichu jako výchozí stav */
-      if (isNew && /^crawl/.test(origin[ico]) && !(p.since && p.since >= recent)) { prev.premises[p.id] = Object.assign({}, p); silent++; }
+      if (isNew && /^(crawl|prov)/.test(origin[ico]) && !(p.since && p.since >= (origin[ico] === 'prov' ? addDays(today, -75) : recent))) { prev.premises[p.id] = Object.assign({}, p); silent++; }
       const q = Object.assign({}, p); delete q.since;
       const old = prev.premises[p.id];
       if (old && typeof old.lat === 'number' && (!old.am || !q.am || old.am === q.am)) { q.lat = old.lat; q.lon = old.lon; }
@@ -334,4 +383,4 @@ async function run(prev, today) {
 /* Po schválení výsledku (úplný sken, žádná podezřelá změna) se rozpracovaný stav stane platným. */
 function promoteState() { if (fs.existsSync(STATE_FILE + '.next')) fs.renameSync(STATE_FILE + '.next', STATE_FILE); }
 
-module.exports = { promoteState, splitLine, run, extractRows, rowsToPrem, addressText, readRos };
+module.exports = { promoteState, readProvozovny, PROV_AREA, splitLine, run, extractRows, rowsToPrem, addressText, readRos };

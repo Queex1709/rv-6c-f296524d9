@@ -1,0 +1,115 @@
+/* Radar provozoven – vzhled „noční radar“. Načítá se po style.css a style-m.css, mění jen vzhled (barvy, písmo, záře), ne rozložení.
+   Světlý motiv zůstal, tmavý je hlavní. Písma jsou uložená v aplikaci (fonts/), nic se nestahuje z internetu. */
+@font-face{font-family:"Space Grotesk";font-weight:300 700;font-display:swap;src:url(fonts/space-grotesk-latin-ext-wght-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Space Grotesk";font-weight:300 700;font-display:swap;src:url(fonts/space-grotesk-latin-wght-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"JetBrains Mono";font-weight:100 800;font-display:swap;src:url(fonts/jetbrains-mono-latin-ext-wght-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"JetBrains Mono";font-weight:100 800;font-display:swap;src:url(fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+:root{--font:"Space Grotesk","Segoe UI Variable","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+body{font-family:var(--font)}
+button,select,input,textarea{font-family:inherit}
+h1{letter-spacing:-.025em;font-weight:700}
+
+/* logo: otáčející se paprsek (jediný pohyb v aplikaci, ukazuje, že radar „hlídá“) */
+.logo{position:relative;overflow:hidden;background:#06182B;border:1px solid #1E4B73;box-shadow:0 0 18px rgba(92,200,255,.32),inset 0 0 12px rgba(92,200,255,.16)}
+.logo::before{content:"";position:absolute;inset:-70%;background:conic-gradient(from 0deg,rgba(92,200,255,0) 0 68%,rgba(92,200,255,.6) 100%);animation:radar-sweep 5.5s linear infinite}
+.logo svg{position:relative;stroke:#C4ECFF}
+@keyframes radar-sweep{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.logo::before{animation:none}}
+
+/* opravená chyba: karty „Nejlepší příležitosti“ používaly neexistující proměnnou a v tmavém režimu byly bílé */
+.tli{background:var(--surface-2)}
+.tli .rk{color:var(--accent-ink)}
+
+/* ===== tmavý motiv: noční radar ===== */
+:root[data-theme=dark]{
+  --bg:#050A14;--surface:#0A1322;--surface-2:#0E1A2F;--ink:#E8F0FB;--muted:#8CA0BE;--line:#17294A;--line-2:#112038;
+  --accent:#5CC8FF;--accent-d:#8FDAFF;--accent-soft:#0D2A40;--accent-ink:#04121F;
+  --blue:#8DB8FF;--blue-soft:#11264A;--green-soft:#0F2E24;--green-ink:#5FE3A8;--amber-soft:#33250B;--amber-ink:#FFC56B;--gray-soft:#16233B;--gray-ink:#B7C5DC;
+  --shadow:0 0 0 1px rgba(92,200,255,.03),0 12px 32px rgba(0,0,0,.45);--shadow-lg:0 18px 50px rgba(0,0,0,.7);
+  --header:#060C18;--focus:#8FDAFF;--radius:14px;
+}
+:root[data-theme=dark] html,html[data-theme=dark]{background:var(--bg)}
+html[data-theme=dark] body{background:transparent;position:relative}
+html[data-theme=dark] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(1100px 560px at 88% -8%,rgba(40,120,210,.24),transparent 62%),
+    radial-gradient(800px 480px at -8% 38%,rgba(110,80,230,.10),transparent 62%),
+    linear-gradient(rgba(120,175,255,.042) 1px,transparent 1px) 0 0/56px 56px,
+    linear-gradient(90deg,rgba(120,175,255,.042) 1px,transparent 1px) 0 0/56px 56px;
+  -webkit-mask-image:linear-gradient(180deg,#000 0,#000 55%,rgba(0,0,0,.35) 100%);mask-image:linear-gradient(180deg,#000 0,#000 55%,rgba(0,0,0,.35) 100%)}
+html[data-theme=dark] header.top{background:rgba(6,12,24,.82);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid #12305A}
+html[data-theme=dark] .brand .t1{letter-spacing:.01em}
+html[data-theme=dark] .brand .t2{color:#7F95B5}
+html[data-theme=dark] .pill{background:rgba(92,200,255,.07);border:1px solid rgba(92,200,255,.14);color:#BCD3F2;font-family:var(--mono);font-size:11.5px}
+html[data-theme=dark] .hbtn{border-color:#1E3A66}
+html[data-theme=dark] .hbtn:hover{background:rgba(92,200,255,.1);border-color:#2C5C99}
+html[data-theme=dark] .tabs{background:rgba(10,19,34,.9);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom-color:#12305A}
+html[data-theme=dark] .tab.on{box-shadow:0 10px 16px -12px rgba(92,200,255,.9)}
+html[data-theme=dark] .tab .n{font-family:var(--mono);font-size:10.5px}
+html[data-theme=dark] .tab.on .n{color:var(--accent-ink)}
+html[data-theme=dark] .banner{border-color:#17294A;border-left-color:var(--accent);background:linear-gradient(90deg,rgba(92,200,255,.07),transparent 55%),var(--surface)}
+html[data-theme=dark] .tag{font-family:var(--mono);font-size:11.5px;background:rgba(92,200,255,.06);border-color:rgba(92,200,255,.16)}
+
+/* čtyři hlavní čísla */
+html[data-theme=dark] .card{background:linear-gradient(180deg,rgba(92,200,255,.055),transparent 55%),var(--surface);border-color:#15294C}
+html[data-theme=dark] .cards .card::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,var(--accent),transparent 70%);opacity:.8}
+html[data-theme=dark] .num{font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums;text-shadow:0 0 24px rgba(92,200,255,.38)}
+html[data-theme=dark] .card .h{color:#9FB2CF}
+html[data-theme=dark] .ico{box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+html[data-theme=dark] .panel{border-color:#15294C}
+
+/* nejlepší příležitosti */
+html[data-theme=dark] .tli{border-color:#17294A}
+html[data-theme=dark] .tli:hover{border-color:rgba(92,200,255,.45);box-shadow:0 0 0 1px rgba(92,200,255,.18),0 8px 24px rgba(0,0,0,.45)}
+html[data-theme=dark] .tli .rk{font-family:var(--mono);box-shadow:0 0 14px rgba(92,200,255,.45)}
+
+/* tlačítka a filtry */
+html[data-theme=dark] .btn{border-color:#1A3158;background:var(--surface-2)}
+html[data-theme=dark] .btn:hover{border-color:#2C5C99;background:#112340}
+html[data-theme=dark] .btn.on{background:#E8F0FB;border-color:#E8F0FB;color:#050A14}
+html[data-theme=dark] .btn.chip.on,html[data-theme=dark] .btn.dl{color:var(--accent-ink);box-shadow:0 0 18px rgba(92,200,255,.3)}
+html[data-theme=dark] .btn[disabled],html[data-theme=dark] .btn.dl[disabled]{box-shadow:none;background:var(--surface-2);border-color:#1A3158;color:var(--muted)}
+html[data-theme=dark] .btn.dl:hover{background:var(--accent-d);border-color:var(--accent-d)}
+html[data-theme=dark] .search input,html[data-theme=dark] select,html[data-theme=dark] textarea,html[data-theme=dark] .field{border-color:#1A3158;background:#0B1628}
+html[data-theme=dark] .search input:focus,html[data-theme=dark] .field:focus{border-color:var(--accent)}
+
+/* tabulky: panel s daty */
+html[data-theme=dark] .thead{background:#0C1830;border-color:#15294C;font-family:var(--mono);font-size:10.5px;letter-spacing:.02em;text-transform:none;color:#7F95B5;font-weight:500}
+html[data-theme=dark] .row{border-bottom-color:#0F1E37}
+html[data-theme=dark] .row:hover{background:rgba(92,200,255,.05);box-shadow:inset 2px 0 0 var(--accent)}
+html[data-theme=dark] .num-t,html[data-theme=dark] .row .sub{font-family:var(--mono);font-size:12px}
+html[data-theme=dark] .badge{font-family:var(--mono);font-size:11px;font-weight:500}
+html[data-theme=dark] .p.s-novy{box-shadow:inset 0 0 0 1px rgba(92,200,255,.35)}
+html[data-theme=dark] .p.s-uzavreno{background:#E8F0FB;color:#050A14}
+html[data-theme=dark] .tab.ai .spark{filter:drop-shadow(0 0 6px rgba(92,200,255,.7))}
+
+/* ===== telefon: čtyři čísla vedle sebe místo ořezaného posouvání ===== */
+@media (max-width:700px){
+  .cards,html.m .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;scroll-snap-type:none;margin:14px 0 0;padding:0;gap:10px}
+  .cards .card,html.m .cards .card{flex:none;padding:13px 14px;scroll-snap-align:none}
+  .cards .card .h,html.m .cards .card .h{font-size:11.5px;line-height:1.25;gap:8px}
+  .cards .card .num,html.m .cards .card .num{font-size:30px;margin-top:6px}
+  .cards .card .s,html.m .cards .card .s{font-size:11px;line-height:1.35}
+  .banner{padding:10px 12px;font-size:13px;gap:8px}
+  .banner .btn{min-height:38px}
+  h1{font-size:25px}
+  html[data-theme=dark] .tabs{box-shadow:0 -10px 30px rgba(0,0,0,.55);border-top:1px solid #12305A}
+  html[data-theme=dark] .tab{border-top-width:2px}
+  html[data-theme=dark] .tab.on{box-shadow:0 -10px 16px -12px rgba(92,200,255,.9)}
+}
+html.m .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;scroll-snap-type:none;margin:14px 0 0;padding:0;gap:10px}
+html.m .cards .card{flex:none;padding:13px 14px}
+html.m .cards .card .num{font-size:30px}
+
+/* opravy specificity a doladění tmavého motivu */
+html[data-theme=dark] .btn.dl{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+html[data-theme=dark] .btn.dl:hover{background:var(--accent-d);border-color:var(--accent-d)}
+html[data-theme=dark] .cl{background:rgba(48,160,230,.88);color:#03111E;border:3px solid rgba(200,238,255,.85);box-shadow:0 0 16px rgba(92,200,255,.55)}
+html[data-theme=dark] .cl.m{background:rgba(32,120,205,.92);color:#fff}
+html[data-theme=dark] .cl.l{background:rgba(22,74,158,.95);color:#fff;border-color:rgba(160,205,255,.8)}
+html[data-theme=dark] .col[data-drop=novy] .colhd{border-top-color:var(--accent)!important}
+html[data-theme=dark] .col{background:#070E1B;border-color:#15294C}
+html[data-theme=dark] .kc{border-color:#17294A}
+html[data-theme=dark] .kc:hover{border-color:rgba(92,200,255,.4)}
+html[data-theme=dark] .board{background:#08101F;border-top-color:#15294C}

@@ -132,7 +132,7 @@ V repozitáři: Settings → Secrets and variables → Actions → New repositor
 
 ## Sdílený seznam distribuce (šifrovaný)
 
-Repozitář i web jsou veřejné, proto je seznam míst s distribucí (od Kláry) na webu **jen zašifrovaný** (`site/data/distribution.enc.json`, AES-256-GCM, klíč z hesla přes PBKDF2). Prostý text se do repa nikdy neukládá (`.gitignore`). Heslo se zadá jednou v aplikaci (Data a import) a dešifruje se v prohlížeči.
+Repozitář i web jsou veřejné, proto je seznam míst s distribucí (od Kláry) na webu **jen zašifrovaný** (`site/data/distribution.enc.json`, AES-256-GCM, klíč z hesla přes PBKDF2). Prostý text se do repa nikdy neukládá (`.gitignore`). Heslo se zadá jednou v aplikaci (Data a import) a dešifruje se v prohlížeči. Heslo ani rozšifrovaný seznam se neukládají, v zařízení zůstane jen neexportovatelný klíč; po novém zašifrování seznamu se heslo zadá znovu.
 
 Aktualizace seznamu: připravit JSON `{"source":"…","at":"RRRR-MM-DD","rows":[{"s":"Ulice číslo","n":"Název","o":"P1"}]}` mimo repo a spustit
 `DIST_PASS="heslo" node scripts/encrypt-distribution.js soubor.json`, poté commit `distribution.enc.json`.

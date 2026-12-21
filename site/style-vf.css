@@ -1,0 +1,137 @@
+/* Radar provozoven – vzhled ve stylu Vodafonu: jedna červená, tmavě šedá, bílá; ploché plochy bez přechodů, záře a stínů;
+   velmi tučné nadpisy a čísla. Logo ani písmo Vodafonu se nepoužívají. Načítá se po style.css a style-m.css, mění jen vzhled. */
+@font-face{font-family:"Figtree";font-weight:300 900;font-display:swap;src:url(fonts/figtree-latin-ext-wght-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Figtree";font-weight:300 900;font-display:swap;src:url(fonts/figtree-latin-wght-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+:root{
+  --accent:#E60000;--accent-d:#BD0000;--accent-soft:#FFF1F1;--accent-ink:#fff;
+  --bg:#fff;--surface:#fff;--surface-2:#F4F4F4;--ink:#25282B;--muted:#686C70;--line:#E2E3E4;--line-2:#EDEEEE;
+  --blue:#3860BE;--blue-soft:#E8EEFA;--green-soft:#E3F3EE;--green-ink:#067F5B;--amber-soft:#FBEBDD;--amber-ink:#A35316;--gray-soft:#EDEEEE;--gray-ink:#3E4246;
+  --shadow:none;--shadow-lg:0 10px 30px rgba(0,0,0,.18);--header:#E60000;--radius:8px;--focus:#25282B;
+  --font:"Figtree","Segoe UI Variable","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+:root[data-theme=dark]{
+  --accent:#FF4040;--accent-d:#FF7070;--accent-soft:#3A1A1B;--accent-ink:#fff;
+  --bg:#17191B;--surface:#212427;--surface-2:#2A2E31;--ink:#F4F4F4;--muted:#A8ACB0;--line:#3A3E42;--line-2:#2E3236;
+  --blue:#8DA9F0;--blue-soft:#1F2B4A;--green-soft:#173B31;--green-ink:#6FD6B2;--amber-soft:#3F2A18;--amber-ink:#F0B27A;--gray-soft:#2F3337;--gray-ink:#CDD0D3;
+  --shadow:none;--header:#101113;--focus:#fff}
+body{font-family:var(--font);font-size:15px}
+button,select,input,textarea{font-family:inherit}
+h1{font-size:44px;font-weight:800;letter-spacing:-.035em;line-height:1.05}
+.lead{font-size:16px}
+
+/* hlavička: červený pás jako u značky, bez loga Vodafonu */
+header.top{background:var(--header);border-bottom:0}
+html[data-theme=dark] header.top{border-bottom:3px solid #E60000}
+.logo{width:auto;height:auto;background:none;border:0;box-shadow:none;border-radius:0}
+.logo svg{width:30px;height:30px;stroke:#fff;stroke-width:2.2}
+.brand .t1{font-size:19px;font-weight:800;letter-spacing:-.01em}
+.brand .t2{color:rgba(255,255,255,.82);font-size:12.5px}
+.pill{background:rgba(255,255,255,.16);color:#fff;border-radius:6px}
+.dot{box-shadow:none;background:#fff}.dot.warn{background:#FFD24C;box-shadow:none}
+.hbtn{border-radius:6px;border:1.5px solid rgba(255,255,255,.85);font-weight:700}
+.hbtn:hover{background:#fff;color:#E60000}
+html[data-theme=dark] .hbtn{border-color:rgba(255,255,255,.5)}
+html[data-theme=dark] .hbtn:hover{background:#fff;color:#101113}
+
+/* záložky */
+.tabs{background:var(--surface);border-bottom:1px solid var(--line)}
+.tab{font-weight:700;color:var(--muted);border-bottom-width:4px}
+.tab.on{color:var(--ink);border-bottom-color:#E60000}
+.tab .n{border-radius:6px;background:var(--surface-2);color:var(--ink)}
+.tab.on .n{background:#E60000;color:#fff}
+.tab.ai .spark{color:#E60000}
+
+/* čtyři hlavní čísla: jeden tmavě šedý datový pás místo čtyř karet; bez ikonek v barevných čtvercích */
+.cards{gap:0;background:#25282B;border-top:4px solid #E60000;border-radius:0 0 8px 8px;margin-top:24px}
+html[data-theme=dark] .cards{background:#212427}
+.cards .card{background:transparent;border:0;border-radius:0;box-shadow:none;color:#fff;padding:22px 28px 24px}
+.cards .card+.card{border-left:1px solid rgba(255,255,255,.18)}
+.cards .card .h{color:#C9CCCF;font-size:14px;font-weight:600}
+.cards .ico{display:none}
+.cards .num{font-size:60px;font-weight:800;letter-spacing:-.04em;margin-top:10px;color:#fff}
+.cards .card .s{color:#B9BDC1;font-size:13.5px}
+.card.act{grid-column:1/-1;border-left:0!important;border-top:1px solid rgba(255,255,255,.18)}
+@media (max-width:1100px){
+  .cards .card:nth-child(odd){border-left:0}
+  .cards .card:nth-child(n+3){border-top:1px solid rgba(255,255,255,.18)}
+}
+
+/* panely: ploché, tenká čára, žádné stíny */
+.panel,.topc,.banner,.col,.kc,.tli{box-shadow:none;border-radius:8px}
+.banner{border-left:4px solid #E60000}
+.tag{border-radius:6px;border-color:#E60000;color:#E60000;background:transparent;font-weight:600}
+html[data-theme=dark] .tag{color:var(--accent);border-color:var(--accent)}
+
+/* nejlepší příležitosti: seznam s velkými čísly místo karet s kolečky */
+.topc{padding:22px 24px}
+.topc .h{font-size:18px;font-weight:800;margin-bottom:14px}
+.tl{gap:0 28px}
+.tli{border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;padding:14px 0;transition:none}
+.tli:hover{transform:none;box-shadow:none;background:var(--accent-soft)}
+html[data-theme=dark] .tli:hover{background:var(--surface-2)}
+.tli .rk{width:auto;height:auto;border-radius:0;background:none;color:#E60000;font-size:30px;font-weight:800;line-height:1;letter-spacing:-.03em;min-width:26px;display:block}
+html[data-theme=dark] .tli .rk{color:var(--accent)}
+.tli .tb b{font-size:15.5px;font-weight:700}
+
+/* tlačítka a filtry */
+.btn{border-radius:6px;border-color:#B9BCBF;font-weight:700}
+html[data-theme=dark] .btn{border-color:#4A4F54}
+.btn:hover{background:var(--surface-2);border-color:var(--ink)}
+.btn.on{background:#25282B;border-color:#25282B;color:#fff}
+html[data-theme=dark] .btn.on{background:#fff;border-color:#fff;color:#17191B}
+.btn.chip{border-radius:999px}
+.btn.chip.on,.btn.dl{background:#E60000;border-color:#E60000;color:#fff}
+.btn.dl:hover,.btn.chip.on:hover{background:#BD0000;border-color:#BD0000}
+.search input,select,textarea,.field{border-radius:6px;background:var(--surface);border-color:#B9BCBF}
+html[data-theme=dark] .search input,html[data-theme=dark] select,html[data-theme=dark] textarea,html[data-theme=dark] .field{border-color:#4A4F54;background:var(--surface-2)}
+
+/* tabulky */
+.thead{background:var(--surface-2);font-size:12.5px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--ink);border-top:1px solid var(--line)}
+.row:hover{background:var(--accent-soft)}
+html[data-theme=dark] .row:hover{background:var(--surface-2)}
+.badge{border-radius:6px;font-weight:700}
+.badge.t-nova{background:transparent;color:#E60000;border:1px solid #E60000}
+.badge.t-najemce{background:#25282B;color:#fff}
+html[data-theme=dark] .badge.t-nova{color:var(--accent);border-color:var(--accent)}
+html[data-theme=dark] .badge.t-najemce{background:#fff;color:#17191B}
+.badge.t-zruseno{background:var(--gray-soft);color:var(--gray-ink)}
+.p.s-novy{background:transparent;border:1px solid #E60000;color:#E60000;border-radius:6px}
+.p.s-osloveno{background:#25282B;color:#fff;border-radius:6px}
+.p.s-uzavreno{background:var(--gray-soft);color:var(--gray-ink);border-radius:6px}
+html[data-theme=dark] .p.s-novy{color:var(--accent);border-color:var(--accent)}
+html[data-theme=dark] .p.s-osloveno{background:#fff;color:#17191B}
+
+/* graf: červená a tmavě šedá */
+.bars .bar i.b{background:#25282B}
+html[data-theme=dark] .bars .bar i.b{background:#CDD0D3}
+
+/* telefon */
+@media (max-width:700px){
+  h1{font-size:32px}
+  .cards,html.m .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;scroll-snap-type:none;margin:16px 0 0;padding:0;gap:0}
+  .cards .card,html.m .cards .card{flex:none;padding:16px 16px 18px;scroll-snap-align:none}
+  .cards .card .num,html.m .cards .card .num{font-size:40px;margin-top:6px}
+  .cards .card .h,html.m .cards .card .h{font-size:12.5px;line-height:1.25}
+  .cards .card .s,html.m .cards .card .s{font-size:12px;line-height:1.35}
+  .cards .card:nth-child(odd),html.m .cards .card:nth-child(odd){border-left:0}
+  .cards .card:nth-child(n+3){border-top:1px solid rgba(255,255,255,.18)}
+  .banner{padding:10px 12px;font-size:13.5px}
+  .tli .rk{font-size:26px}
+}
+html.m .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;scroll-snap-type:none;margin:16px 0 0;padding:0;gap:0}
+html.m .cards .card{flex:none;padding:16px 16px 18px}
+html.m .cards .card .num{font-size:40px}
+
+/* doladění */
+.topc .h{color:var(--ink);font-size:18px;font-weight:800}
+.topc .h .sub,.topc .h span{font-size:13px;font-weight:500;color:var(--muted)}
+svg rect[fill="#F0A63C"]{fill:#25282B}
+html[data-theme=dark] svg rect[fill="#F0A63C"]{fill:#CDD0D3}
+.sub span[style*="F0A63C"]{color:#25282B!important}
+html[data-theme=dark] .sub span[style*="F0A63C"]{color:#CDD0D3!important}
+@media (max-width:700px){
+  .brand .t1,html.m .brand .t1{font-size:16px}
+  .logo svg{width:26px;height:26px}
+  .brand{gap:8px}
+  .hbtn{padding:0 10px;font-size:14px}
+}

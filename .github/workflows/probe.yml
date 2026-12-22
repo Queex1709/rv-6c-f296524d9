@@ -1,0 +1,29 @@
+name: probe
+on: { push: { branches: [probe] } }
+permissions: { contents: write }
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: provozovny
+        run: |
+          cat > p.js <<'JS'
+          const S = require('./scripts/ares-scan.js'), fs = require('fs');
+          S.readProvozovny(new Date().toISOString().slice(0, 10)).then((r) => {
+            const known = JSON.parse(fs.readFileSync('state/' + fs.readdirSync('state').find((x) => /ares|scan/.test(x)), 'utf8')).known || {};
+            console.log('::notice title=vysledek::radku ' + r.rows + ', ICO v P1/P2 ' + r.list.length + ', z toho zname ' + r.list.filter((x) => known[x.ico]).length);
+          });
+          JS
+          ls state; node p.js > p.log 2>&1 || true
+          echo "::notice title=prov::$(tail -c 1200 p.log | tr '\n' '|')"
+          grep -h '^::' p.log || true
+      - name: mapa
+        run: |
+          node scripts/osm.js > osm.log 2>&1 || true
+          echo "::notice title=mapa::$(tail -c 900 osm.log | tr '\n' '|')"
+          if [ -f site/data/osm.json ]; then
+            git config user.name radar-bot; git config user.email radar-bot@users.noreply.github.com
+            git add site/data/osm.json; git commit -qm "Mapa obchodů"; git push -q origin HEAD:probe
+          fi

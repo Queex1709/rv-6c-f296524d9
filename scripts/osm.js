@@ -7,7 +7,9 @@ const path = require('path');
 const { isCarrier } = require('../site/diff.js');
 
 const OUT = path.join(__dirname, '..', 'site', 'data', 'osm.json');
-const URL_ = process.env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter';
+const URLS = process.env.OVERPASS_URL ? [process.env.OVERPASS_URL] : ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+/* naposledy nasazená mapa: nasazení bez nové mapy ji nesmí z webu smazat */
+const PREV = process.env.OSM_PREV_URL || 'https://queex1709.github.io/rv-6c-f296524d9/data/osm.json';
 const SHOPS = { convenience: 'vecerka', supermarket: 'potraviny', tobacco: 'tabak', 'e-cigarette': 'tabak', kiosk: 'tabak', newsagent: 'tabak',
   gift: 'suvenyry', souvenir: 'suvenyry', mobile_phone: 'obchod',
   general: 'vecerka', food: 'potraviny', alcohol: 'napoje', beverages: 'napoje' };
@@ -33,16 +35,26 @@ function toPlace(el, dist) {
 
 async function ask(q) {
   let last;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     try {
-      const r = await fetch(URL_, { method: 'POST', headers: { 'User-Agent': 'radar-provozoven (github actions)', 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(120000) });
+      const r = await fetch(URLS[i % URLS.length], { method: 'POST', headers: { 'User-Agent': 'radar-provozoven (github actions)', 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(120000) });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
       if (j.remark && /error|timed out/i.test(j.remark)) throw new Error(j.remark);
       return j.elements || [];
-    } catch (e) { last = e; await new Promise((res) => setTimeout(res, 20000 * (i + 1))); }
+    } catch (e) { last = e; await new Promise((res) => setTimeout(res, 15000 * (i + 1))); }
   }
   throw last;
+}
+
+async function keepPrevious() {
+  if (fs.existsSync(OUT)) return;
+  const r = await fetch(PREV, { signal: AbortSignal.timeout(30000) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  if (!Array.isArray(j.places)) throw new Error('neplatný soubor');
+  fs.writeFileSync(OUT, JSON.stringify(j));
+  console.log('::notice title=OSM::Zachována minulá mapa: ' + j.places.length + ' obchodů');
 }
 
 async function main() {
@@ -59,4 +71,4 @@ async function main() {
 }
 
 module.exports = { toPlace, query };
-if (require.main === module) main().catch((e) => { console.log('::warning title=OSM::Mapa obchodů se neaktualizovala: ' + e.message); process.exit(1); });
+if (require.main === module) main().catch((e) => { console.log('::warning title=OSM::Mapa obchodů se neaktualizovala: ' + e.message); return keepPrevious().catch((x) => console.log('::warning title=OSM::Minulou mapu nešlo stáhnout: ' + x.message)).then(() => process.exit(1)); });

@@ -13,7 +13,7 @@ jobs:
           const S = require('./scripts/ares-scan.js'), fs = require('fs');
           S.readProvozovny(new Date().toISOString().slice(0, 10)).then((r) => {
             const known = JSON.parse(fs.readFileSync('state/' + fs.readdirSync('state').find((x) => /ares|scan/.test(x)), 'utf8')).known || {};
-            console.log('::notice title=vysledek::radku ' + r.rows + ', ICO v P1/P2 ' + r.list.length + ', z toho zname ' + r.list.filter((x) => known[x.ico]).length);
+            console.log('::notice title=vysledek::radku ' + r.rows + ', ICO v P1/P2 ' + r.list.length + ', zname ' + r.list.filter((x) => known[x.ico]).length + ', nezname se zahajenim do 75 dni ' + r.list.filter((x) => !known[x.ico] && x.since >= new Date(Date.now() - 75 * 864e5).toISOString().slice(0, 10)).length);
           });
           JS
           ls state; node p.js > p.log 2>&1 || true

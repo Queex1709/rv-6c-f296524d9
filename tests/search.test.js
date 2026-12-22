@@ -7,4 +7,9 @@ const no = (q) => assert.strictEqual(D.matchQuery(q, x, 'Večerka / minimarket')
 ok(''); ok('vinohradska 48'); ok('48 vinohradská'); ok('ruze vecerka'); ok('vecerka praha 2'); ok('120 00'); ok('12345678'); ok('1000000001'); ok('Vinohradská 1234');
 no('vinohradska 4'); no('vinohradska 23'); no('praha 1'); no('tabak vinohradska');
 assert.strictEqual(D.inferCat ? D.inferCat('', 'EUROCHANGE, s.r.o.', 'Poradenská činnost') : 'smenarna', 'smenarna');
+ok('vinohradské večerky'); ok('Vinohradska vecerky');
+const v = { id: '2', name: 'Trafika', street: 'Václavské náměstí 802/56', psc: '11000', dist: 'P1' };
+assert(D.matchQuery('václavák', v, 'Tabák') && D.matchQuery('vaclavske nam. 56', v, 'Tabák') && D.matchQuery('trafiky václavak', v, 'Tabák'));
+assert(!D.matchQuery('vaclavske namnesti', v, '') && D.matchQuery('vaclavske namnesti', v, '', true), 'překlep jen v náhradním hledání');
+assert(D.matchQuery('vaclvaske', v, '', true) && !D.matchQuery('karlovo', v, '', true) && !D.matchQuery('57', v, '', true));
 console.log('OK   hledání: slova v libovolném pořadí, číslo domu, obor, PSČ, IČO');

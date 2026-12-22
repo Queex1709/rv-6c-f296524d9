@@ -220,12 +220,21 @@
       if (!e.d) e.d = isoDate(new Date(t.getFullYear(), t.getMonth(), t.getDate() - (e.ago || 0)));
     });
     data.events.sort(function (a, b) { return a.d < b.d ? 1 : (a.d > b.d ? -1 : 0); });
-    data.premises.sort(function (a, b) {
-      return (a.dist || '').localeCompare(b.dist || '') || a.street.localeCompare(b.street, 'cs');
-    });
+    /* v rámci ulice podle orientačního čísla, ne podle popisného */
+    var coll = new Intl.Collator('cs', { numeric: true }), keys = new Map();
+    data.premises.forEach(function (p) { keys.set(p, D.addrKey(String(p.street || '').replace(/^poblíž /, ''))); });
+    data.premises.sort(function (a, b) { return (a.dist || '').localeCompare(b.dist || '') || coll.compare(keys.get(a), keys.get(b)); });
+    fillStreets();
     state.evByPrem = {};
     data.events.forEach(function (e) { if (e.type !== 'zruseno') state.evByPrem[e.id] = e; });
     buildShared();
+  }
+
+  function fillStreets() {
+    var el = $('streets'); if (!el) return;
+    var seen = {};
+    state.data.premises.forEach(function (p) { var s = String(p.street || '').replace(/^poblíž /, '').replace(/\s*\d.*$/, ''); if (s && s !== 'bez adresy v mapě') seen[s] = 1; });
+    el.innerHTML = Object.keys(seen).sort().map(function (s) { return '<option value="' + esc(s) + '"></option>'; }).join('');
   }
 
   function loadRemote() {
@@ -268,7 +277,7 @@
     if (state.cat !== 'all' && effCat(x) !== state.cat) return false;
     if (state.dist !== 'all' && (state.dist === 'yes') !== distribOf(x)) return false;
     if (withType && state.type !== 'all' && x.type !== state.type) return false;
-    if (state.q && !D.matchQuery(state.q, x, catName(x))) return false;
+    if (state.q && !D.matchQuery(state.q, x, catName(x), state.fuzzy)) return false;
     return true;
   }
   function filteredEvents() { return state.data.events.filter(function (e) { return pass(e, true); }); }
@@ -594,6 +603,8 @@
 
   var lastView = null;
   function render() {
+    var strict = function (x) { return D.matchQuery(state.q, x, catName(x)); };
+    state.fuzzy = !!state.q && !state.data.premises.some(strict) && !state.data.events.some(strict);
     renderChrome();
     renderFilters();
     renderCards();
@@ -627,6 +638,7 @@
       text = 'Zobrazeno ' + fmtNum(Math.min(count, state.posLimit)) + ' z ' + fmtNum(count) + ' míst (celkem ' + fmtNum(total) + ')';
     }
     if (state.q && (v === 'events' || v === 'board')) text += ' · v záložce Všechna POS odpovídá ' + fmtNum(filteredPremises().length) + ' míst';
+    if (state.fuzzy && count) text = 'Nic přesného, ukazuji podobné. ' + text;
     $('resultText').textContent = text;
     $('empty').hidden = !(count === 0 && v !== 'board' && v !== 'ai');
     if (v === 'board' || v === 'ai') $('empty').hidden = true;

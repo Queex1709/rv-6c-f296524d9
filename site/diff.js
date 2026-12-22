@@ -48,17 +48,47 @@
 
   /* Hledání: musí sedět všechna slova, v libovolném pořadí a bez ohledu na diakritiku.
      Krátké číslo (do 4 číslic) je číslo domu, takže se hledá jen v adrese a od začátku čísla. */
-  function matchQuery(q, x, extra) {
-    var words = norm(q).replace(/(\d{3}) (\d{2})(?!\d)/g, '$1$2').split(/[\s,.;]+/).filter(Boolean);
+  var NICK = { vaclavak: 'vaclavske namesti', staromak: 'staromestske namesti', karlak: 'karlovo namesti', mirak: 'namesti miru', jirak: 'jiriho z podebrad', pavlak: 'pavlova' };
+  function longForm(s) { return s.replace(/(^|[^a-z])nam(\.| )/g, '$1namesti ').replace(/(^|[^a-z])nabr(\.| )/g, '$1nabrezi ').replace(/(^|[^a-z])tr\./g, '$1trida ').replace(/\s+/g, ' '); }
+  function queryWords(q) {
+    return longForm(norm(q) + ' ').replace(/(\d{3}) (\d{2})(?!\d)/g, '$1$2').split(/[\s,.;]+/).filter(Boolean)
+      .reduce(function (o, w) { return o.concat(NICK[w] ? NICK[w].split(' ') : [w]); }, []);
+  }
+  var hayCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function hayOf(x, extra) {
+    var c = hayCache && hayCache.get(x);
+    if (c && c.extra === extra && c.name === x.name && c.street === x.street) return c;
+    c = { extra: extra, name: x.name, street: x.street, st: longForm(norm(x.street)),
+      hay: longForm(norm([x.name, x.street, x.psc, x.ico, /@/.test(String(x.id)) ? '' : String(x.id).replace(/^z-/, ''), x.dist === 'P1' ? 'praha1' : 'praha2', extra, x.prevName].join(' '))) };
+    if (hayCache) hayCache.set(x, c);
+    return c;
+  }
+  /* překlep: nejvýš jedna chyba (záměna, chybějící či přebývající písmeno, prohozená dvojice) proti začátku slova */
+  function near(w, token) {
+    for (var len = w.length - 1; len <= w.length + 1; len++) {
+      var t = token.slice(0, len), i = 0;
+      if (Math.abs(t.length - w.length) > 1) continue;
+      while (i < w.length && w[i] === t[i]) i++;
+      if (w.slice(i + 1) === t.slice(i + 1) || w.slice(i + 1) === t.slice(i) || w.slice(i) === t.slice(i + 1) ||
+          (w[i] === t[i + 1] && w[i + 1] === t[i] && w.slice(i + 2) === t.slice(i + 2))) return true;
+    }
+    return false;
+  }
+  function matchQuery(q, x, extra, fuzzy) {
+    var words = queryWords(q);
     if (!words.length) return true;
-    var street = norm(x.street);
-    var hay = norm([x.name, x.street, x.psc, x.ico, /@/.test(String(x.id)) ? '' : String(x.id).replace(/^z-/, ''), x.dist === 'P1' ? 'praha1' : 'praha2', extra, x.prevName].join(' '));
+    var c = hayOf(x, extra), tokens = null;
     var district = x.dist === 'P1' ? '1' : '2';
     for (var i = 0; i < words.length; i++) {
       var w = words[i];
       if (w === 'praha' && words[i + 1] === district) { i++; continue; }
-      if (/^\d{1,4}[a-z]?$/.test(w)) { if (!new RegExp('(^|[^0-9])' + w + '($|[^0-9])').test(street)) return false; }
-      else if (hay.indexOf(w) === -1) return false;
+      if (/^\d{1,4}[a-z]?$/.test(w)) { if (!new RegExp('(^|[^0-9])' + w + '($|[^0-9])').test(c.st)) return false; continue; }
+      if (c.hay.indexOf(w) !== -1) continue;
+      /* skloňování: večerky, trafiky, směnárny, Vinohradské */
+      if (w.length >= 6 && /[aeiouy]$/.test(w) && c.hay.indexOf(w.slice(0, -1)) !== -1) continue;
+      if (!fuzzy || w.length < 5 || /\d/.test(w)) return false;
+      tokens = tokens || c.hay.split(/[^a-z0-9]+/);
+      if (!tokens.some(function (t) { return near(w, t); })) return false;
     }
     return true;
   }

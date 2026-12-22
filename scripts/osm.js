@@ -35,14 +35,14 @@ function toPlace(el, dist) {
 
 async function ask(q) {
   let last;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 6; i++) {
     try {
       const r = await fetch(URLS[i % URLS.length], { method: 'POST', headers: { 'User-Agent': 'radar-provozoven (github actions)', 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(120000) });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
       if (j.remark && /error|timed out/i.test(j.remark)) throw new Error(j.remark);
       return j.elements || [];
-    } catch (e) { last = e; console.log(new URL(URLS[i % URLS.length]).host + ': ' + e.message.slice(0, 200)); await new Promise((res) => setTimeout(res, 15000 * (i + 1))); }
+    } catch (e) { last = e; console.log(new URL(URLS[i % URLS.length]).host + ': ' + e.message.slice(0, 200)); await new Promise((res) => setTimeout(res, 10000 * (i + 1))); }
   }
   throw last;
 }

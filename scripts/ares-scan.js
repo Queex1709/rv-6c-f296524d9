@@ -235,6 +235,33 @@ async function readRos(today) {
 
 /* ---------- seznam všech provozoven z registru osob (měsíční) ----------
    Zachytí i firmy se sídlem mimo Prahu 1 a 2, které tu mají provozovnu. Vrací [{ ico, since }], nejnovější zahájení první. */
+/* Kódy adresních míst v MČ Praha 1 a 2 (RÚIAN, měsíční CSV ČÚZK). Seznam provozoven ROS má u většiny řádků jen tento kód, ne text adresy. */
+const RUIAN_ADR = (ymd) => 'https://vdp.cuzk.gov.cz/vymenny_format/csv/' + ymd + '_OB_554782_ADR.csv.zip';
+function parseAreaCodes(text) {
+  const set = new Set();
+  text.split(/\r?\n/).forEach((l) => { const f = l.split(';'); if (f[4] === 'Praha 1' || f[4] === 'Praha 2') set.add(f[0]); });
+  return set;
+}
+async function readAreaCodes(today) {
+  if (process.env.RUIAN_ADR_FILE) return parseAreaCodes(fs.readFileSync(process.env.RUIAN_ADR_FILE, 'latin1'));
+  const tmp = path.join(os.tmpdir(), 'radar-adr.zip');
+  let last;
+  const d = new Date(today + 'T00:00:00Z');
+  for (let back = 0; back < 3; back++) { /* soubor nese datum posledního dne měsíce */
+    const ymd = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - back, 0)).toISOString().slice(0, 10).replace(/-/g, '');
+    try {
+      const r = await fetch(RUIAN_ADR(ymd), { headers: { 'User-Agent': 'radar-provozoven' }, signal: AbortSignal.timeout(180000) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      fs.writeFileSync(tmp, Buffer.from(await r.arrayBuffer()));
+      const text = require('child_process').execFileSync('unzip', ['-p', tmp], { maxBuffer: 1 << 28 }).toString('latin1');
+      const set = parseAreaCodes(text);
+      if (set.size < 1000) throw new Error('jen ' + set.size + ' adres');
+      return set;
+    } catch (e) { last = e; }
+  }
+  throw last;
+}
+
 /* ROS od 11/2024 spravuje Digitální a informační agentura; adresa u ČSÚ je jen záloha */
 const PROV_URLS = process.env.ROS_PROV_URL ? [process.env.ROS_PROV_URL] : [
   'https://www.szrcr.cz/images/dokumenty/ROS/Otevrena%20data/ros02_data.csv',
@@ -249,6 +276,10 @@ async function openProv() {
 }
 const PROV_AREA = /Praha ?[12](?![0-9])|(^|[^0-9])(11[08]|12[018]) ?[0-9]{2}[ ,]+Praha/i;
 async function readProvozovny(today) {
+  let codes = new Set();
+  if (!process.env.ROS_PROV_FILE || process.env.RUIAN_ADR_FILE) {
+    try { codes = await readAreaCodes(today); } catch (e) { console.log('::warning title=Provozovny ROS::adresy RÚIAN se nenačetly (' + e.message + '), hledám jen podle textu adresy'); }
+  }
   const src = await openProv();
   const rl = readline.createInterface({ input: src.stream, crlfDelay: Infinity });
   let idx = null, delim = ',', rows = 0;
@@ -259,7 +290,7 @@ async function readProvozovny(today) {
       const clean = line.replace(/^\uFEFF/, '');
       delim = clean.split(';').length > clean.split(',').length ? ';' : ',';
       const H = splitLine(clean, delim).map(hn);
-      idx = { ico: H.indexOf('ico'), from: H.indexOf('datzah'), to: H.indexOf('datukon'), adr: H.indexOf('ptextadr') };
+      idx = { ico: H.indexOf('ico'), from: H.indexOf('datzah'), to: H.indexOf('datukon'), adr: H.indexOf('ptextadr'), kod: H.indexOf('pkodadm') };
       if (idx.ico < 0 || idx.adr < 0) throw new Error('neznámé sloupce: ' + clean.slice(0, 200));
       continue;
     }
@@ -267,7 +298,7 @@ async function readProvozovny(today) {
     const f = splitLine(line, delim);
     const to = idx.to >= 0 ? String(f[idx.to] || '').slice(0, 10) : '';
     if (/^\d{4}-\d\d-\d\d$/.test(to) && to < today) continue;
-    if (!PROV_AREA.test(f[idx.adr] || '')) continue;
+    if (!(idx.kod >= 0 && codes.has(f[idx.kod])) && !PROV_AREA.test(f[idx.adr] || '')) continue;
     const ico = pad8(f[idx.ico] || '');
     if (!ico) continue;
     const since = idx.from >= 0 ? String(f[idx.from] || '').slice(0, 10) : '';
@@ -394,4 +425,4 @@ async function run(prev, today) {
 /* Po schválení výsledku (úplný sken, žádná podezřelá změna) se rozpracovaný stav stane platným. */
 function promoteState() { if (fs.existsSync(STATE_FILE + '.next')) fs.renameSync(STATE_FILE + '.next', STATE_FILE); }
 
-module.exports = { promoteState, readProvozovny, PROV_AREA, splitLine, run, extractRows, rowsToPrem, addressText, readRos };
+module.exports = { parseAreaCodes, promoteState, readProvozovny, PROV_AREA, splitLine, run, extractRows, rowsToPrem, addressText, readRos };

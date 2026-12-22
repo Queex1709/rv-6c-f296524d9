@@ -83,7 +83,7 @@ jobs:
       # skutečné obchody z OpenStreetMap; běží i při push, při výpadku zůstane předchozí soubor
       - name: Obchody z OpenStreetMap
         continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 20
         run: node scripts/osm.js
 
       - name: Uložit nová data do repozitáře

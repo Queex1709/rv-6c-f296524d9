@@ -42,7 +42,7 @@ async function ask(q) {
       const j = await r.json();
       if (j.remark && /error|timed out/i.test(j.remark)) throw new Error(j.remark);
       return j.elements || [];
-    } catch (e) { last = e; await new Promise((res) => setTimeout(res, 15000 * (i + 1))); }
+    } catch (e) { last = e; console.log(new URL(URLS[i % URLS.length]).host + ': ' + e.message.slice(0, 200)); await new Promise((res) => setTimeout(res, 15000 * (i + 1))); }
   }
   throw last;
 }

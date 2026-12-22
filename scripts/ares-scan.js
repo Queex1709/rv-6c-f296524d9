@@ -235,10 +235,21 @@ async function readRos(today) {
 
 /* ---------- seznam všech provozoven z registru osob (měsíční) ----------
    Zachytí i firmy se sídlem mimo Prahu 1 a 2, které tu mají provozovnu. Vrací [{ ico, since }], nejnovější zahájení první. */
-const PROV_URL = process.env.ROS_PROV_URL || 'https://opendata.csu.gov.cz/soubory/od/od_ros01/ros02_data.csv';
+/* ROS od 11/2024 spravuje Digitální a informační agentura; adresa u ČSÚ je jen záloha */
+const PROV_URLS = process.env.ROS_PROV_URL ? [process.env.ROS_PROV_URL] : [
+  'https://www.szrcr.cz/images/dokumenty/ROS/Otevrena%20data/ros02_data.csv',
+  'https://opendata.csu.gov.cz/soubory/od/od_ros01/ros02_data.csv'];
+async function openProv() {
+  if (process.env.ROS_PROV_FILE) return openRos(PROV_URLS[0], process.env.ROS_PROV_FILE, 'provozovny');
+  let last;
+  for (const u of PROV_URLS) {
+    try { return await openRos(u, '', 'provozovny'); } catch (e) { last = e; console.log('Provozovny ROS: ' + u + ' selhalo: ' + e.message); }
+  }
+  throw last;
+}
 const PROV_AREA = /Praha ?[12](?![0-9])|(^|[^0-9])(11[08]|12[018]) ?[0-9]{2}[ ,]+Praha/i;
 async function readProvozovny(today) {
-  const src = await openRos(PROV_URL, process.env.ROS_PROV_FILE || '', 'provozovny');
+  const src = await openProv();
   const rl = readline.createInterface({ input: src.stream, crlfDelay: Infinity });
   let idx = null, delim = ',', rows = 0;
   const by = {};

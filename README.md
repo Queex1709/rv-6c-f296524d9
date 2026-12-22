@@ -117,7 +117,7 @@ V repozitáři: Settings → Secrets and variables → Actions → New repositor
 | `NTFY_TOPIC` | tajný název tématu v aplikaci ntfy; zapne push notifikace do mobilu o nových místech |
 
 - AI třídění (`scripts/ai-classify.js`) jde po dávkách, jeden běh zvládne přibližně 3 000 míst, zbytek se doplní v dalších nocích. Výsledek je v `site/data/ai-types.json`. Použije se jen odhad se střední nebo vysokou jistotou.
-- Kanceláře se v aplikaci výchozím nastavením skrývají (karty SIM se tam nedistribuují). Přepínač **Bez kanceláří** je mezi rychlými filtry.
+- Kanceláře se v aplikaci výchozím nastavením skrývají (karty SIM se tam nedistribuují). Přepínač **Jen prodejní místa** (skrývá kanceláře, hotely a restaurace) je mezi rychlými filtry. Operátoři (O2, T-Mobile, Vodafone) se nezobrazují vůbec.
 - AI ověření nových míst (`scripts/ai-verify.js`) bez fakturace u Googlu jen odhadne typ; skutečné ověření na webu vyžaduje klíč s kvótou na vyhledávání.
 - Notifikace (`scripts/notify.js`) chodí po nočním běhu jen o nových místech, která ještě nebyla oznámena. Stav je v `state/notified.json`.
 - Skóre leadů a štítek HORKÝ: čerstvost + typ provozu + AI. Místa s naší distribucí skóre nemají.

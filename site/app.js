@@ -34,7 +34,7 @@
   function fmtDate(iso) { return (+iso.slice(8, 10)) + '. ' + (+iso.slice(5, 7)) + '. ' + iso.slice(0, 4); }
   function fmtNum(n) { return Number(n).toLocaleString('cs-CZ'); }
   function distName(d) { return d === 'P1' ? 'Praha 1' : (d === 'P2' ? 'Praha 2' : '—'); }
-  function mapUrl(x) { if (x.src === 'osm' && x.street.indexOf('bez adresy') === 0) return 'https://mapy.cz/zakladni?q=' + x.lat + '%2C' + x.lon; return 'https://mapy.cz/zakladni?q=' + encodeURIComponent(x.street + (x.psc ? ', ' + x.psc : '') + ' Praha'); }
+  function mapUrl(x) { if (x.src === 'osm' && x.noAddr) return 'https://mapy.cz/zakladni?q=' + x.lat + '%2C' + x.lon; return 'https://mapy.cz/zakladni?q=' + encodeURIComponent(x.street + (x.psc ? ', ' + x.psc : '') + ' Praha'); }
   function icpOf(id) { var s = String(id).replace(/^z-/, ''); return /@|^osm-/.test(s) ? '' : s; }
   function naceText(x) {
     if (x.nace === 'ČNB') return 'Směnárna – licence ČNB';
@@ -43,6 +43,7 @@
     return '';
   }
   /* kategorie: AI určení (jen s jistotou vysoká/střední) má přednost před pravidly */
+  var NOSALES = { kancelar: 1, ubytovani: 1, stravovani: 1 }; /* sem se SIM karty nedistribuují */
   var SHOPCATS = { vecerka: 1, potraviny: 1, delikatesy: 1, tabak: 1, suvenyry: 1, smenarna: 1, vietnamska: 1, obchod: 1, stravovani: 1, ovoce: 1, pecivo: 1, napoje: 1 };
   function effCat(x) {
     if (x.osmCat) return x.osmCat; /* mapa říká, co se v obchodě opravdu prodává */
@@ -245,7 +246,7 @@
   /* skóre leadu: čerstvost + typ provozu (co operátora zajímá) + ověření AI; místa s naší distribucí nemají skóre */
   var CATW = { vecerka: 40, tabak: 40, vietnamska: 35, suvenyry: 35, smenarna: 30, potraviny: 25, delikatesy: 20, napoje: 20, pecivo: 15, ovoce: 15, obchod: 15, stravovani: 10, sluzby: 5, ostatni: 0, kancelar: -30, ubytovani: -30 };
   function leadScore(e) {
-    if (!e || e.type === 'zruseno' || distribOf(e) || effCat(e) === 'kancelar' || effCat(e) === 'ubytovani') return 0;
+    if (!e || e.type === 'zruseno' || distribOf(e) || NOSALES[effCat(e)]) return 0;
     var age = Math.max(0, D.daysBetween(e.d, todayIso()));
     var sc = (age <= 3 ? 30 : (age <= 7 ? 15 : (age <= 14 ? 5 : 0))) + (CATW[effCat(e)] || 0) + (e.type === 'najemce' ? 5 : 0);
     var a = state.aiv && state.aiv[e.id];
@@ -272,7 +273,7 @@
   }
   function filteredEvents() { return state.data.events.filter(function (e) { return pass(e, true); }); }
   function filteredPremises() { return state.data.premises.filter(function (p) { return pass(p, false); }); }
-  function isOffice(x) { var k = effCat(x); return state.noOffice && (k === 'kancelar' || k === 'ubytovani'); }
+  function isOffice(x) { var k = effCat(x); return state.noOffice && !!NOSALES[k] && k !== state.cat; }
   function inDistrict(list) { return list.filter(function (x) { return (state.district === 'all' || x.dist === state.district) && !isOffice(x); }); }
 
   /* ---------- vykreslení ---------- */
@@ -315,7 +316,7 @@
     $('typeBtns').innerHTML = btns([['all', 'Všechny typy (' + ct('all') + ')'], ['nova', 'Nová provozovna (' + ct('nova') + ')'],
       ['najemce', 'Změna nájemce (' + ct('najemce') + ')'], ['zruseno', 'Zrušeno (' + ct('zruseno') + ')']], state.type, 'type', true);
     $('distBtns').innerHTML = btns([['all', 'Vše (' + cx('all') + ')'], ['yes', 'Máme distribuci (' + cx('yes') + ')'], ['no', 'Bez distribuce (' + cx('no') + ')']], state.dist, 'dist', true);
-    var qdefs = [['hot', 'Horké leady', state.hot], ['week', 'Posledních 7 dní', state.week], ['office', 'Bez kanceláří a hotelů', state.noOffice]].concat(['tabak', 'vecerka', 'vietnamska', 'suvenyry', 'smenarna'].map(function (c) { return ['cat:' + c, CATS[c], state.cat === c]; }));
+    var qdefs = [['hot', 'Horké leady', state.hot], ['week', 'Posledních 7 dní', state.week], ['office', 'Jen prodejní místa', state.noOffice]].concat(['tabak', 'vecerka', 'vietnamska', 'suvenyry', 'smenarna'].map(function (c) { return ['cat:' + c, CATS[c], state.cat === c]; }));
     $('quick').innerHTML = qdefs.map(function (d) { return '<button type="button" class="qchip' + (d[2] ? ' on' : '') + '" data-act="quick" data-val="' + d[0] + '" aria-pressed="' + (d[2] ? 'true' : 'false') + '">' + d[1] + '</button>'; }).join('');
     $('cat').value = state.cat;
     Array.prototype.forEach.call(document.querySelectorAll('#tabs .tab'), function (t) {
@@ -412,7 +413,7 @@
       card('Nové provozovny (7 dní)', 'background:var(--accent-soft);color:var(--accent)', '<svg ' + a + '><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M12 13v4M10 15h4"/></svg>', wkNew.length, split(wkNew, 'Za posledních 7 dní')) +
       card('Změna nájemce na stejné adrese', 'background:var(--amber-soft);color:var(--amber-ink)', '<svg ' + a + '><path d="M4 8h14l-3-3"/><path d="M20 16H6l3 3"/></svg>', wkSwap.length, split(wkSwap, 'Za posledních 7 dní')) +
       card('Nové leady bez naší distribuce', 'background:var(--blue-soft);color:var(--blue)', '<svg ' + a + '><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>', open.length, 'Sem poslat OZ jako první') +
-      card(state.noOffice ? 'POS bez kanceláří a hotelů' : 'Celkem sledovaných POS', 'background:var(--gray-soft);color:var(--gray-ink)', '<svg ' + a + '><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>', fmtNum(prs.length), totalSub) +
+      card(state.noOffice ? 'Prodejní místa (bez kanceláří, hotelů, restaurací)' : 'Celkem sledovaných POS', 'background:var(--gray-soft);color:var(--gray-ink)', '<svg ' + a + '><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>', fmtNum(prs.length), totalSub) +
       '<div class="card act"><div class="h"><div>Aktivita za posledních 14 dní <span class="sub" style="font-weight:500">· <span style="color:var(--accent)">■</span> nové provozovny <span style="color:#F0A63C">■</span> změny nájemce</span></div></div><div class="bars">' + bars + '</div><div class="bars-l">' + labels + '</div></div>';
   }
 
@@ -635,7 +636,7 @@
   /* ---------- export ---------- */
   function exportNew() {
     var since = addDays(todayIso(), -6);
-    var evs = state.data.events.filter(function (e) { return e.type !== 'zruseno' && e.d >= since && !distribOf(e) && effCat(e) !== 'kancelar' && effCat(e) !== 'ubytovani'; })
+    var evs = state.data.events.filter(function (e) { return e.type !== 'zruseno' && e.d >= since && !distribOf(e) && !NOSALES[effCat(e)]; })
       .sort(function (a, b) { return a.d < b.d ? 1 : (a.d > b.d ? -1 : 0); });
     if (!evs.length) { alert('Za posledních 7 dní nejsou žádné nové leady bez distribuce.'); return; }
     var rows = [['Datum', 'Typ', 'Subjekt', 'IČO', 'Adresa', 'PSČ', 'Městská část', 'Kategorie', 'AI ověření', 'Stav oslovení', 'Dříve (název)', 'Mapy.cz']]
@@ -764,7 +765,7 @@
 
   function resetLocal() {
     kvDel('local'); kvDel('statuses'); state.statuses = {}; pending = null;
-    return Promise.all([loadRemote(), loadOsm()]).then(function (v) { var d = v[0]; state.data = d; state.mode = d.demo ? 'demo' : 'github'; addOsm(v[1]); }).catch(function () { state.data = { premises: [], events: [], closed: [], demo: false }; state.mode = 'github'; })
+    return Promise.all([loadRemote(), loadOsm()]).then(function (v) { var d = D.dropCarriers(v[0]); state.data = d; state.mode = d.demo ? 'demo' : 'github'; addOsm(v[1]); }).catch(function () { state.data = { premises: [], events: [], closed: [], demo: false }; state.mode = 'github'; })
       .then(function () { prepare(); render(); show($('resReset'), 'Nahraná data a stavy oslovení byly smazány.'); });
   }
   function resetDist() {
@@ -910,7 +911,7 @@
       if (v[2]) state.distrib = { icos: new Set(v[2].icos), keys: new Set(v[2].keys), name: v[2].name, at: v[2].at, count: v[2].count };
       state.lastSeen = v[3] || null;
       if (v[0]) { state.data = v[0]; state.mode = 'local'; return; }
-      return loadRemote().then(function (d) { state.data = d; state.mode = d.demo ? 'demo' : 'github'; addOsm(v[6]); })
+      return loadRemote().then(function (d) { state.data = D.dropCarriers(d); state.mode = d.demo ? 'demo' : 'github'; addOsm(v[6]); })
         .catch(function () { state.data = { premises: [], events: [], closed: [], demo: false }; state.mode = 'github'; state.banner = 'Data se nepodařilo načíst. Zkontrolujte připojení nebo nahrajte seznam v části Data a import.'; });
     }).then(function () {
       prepare();

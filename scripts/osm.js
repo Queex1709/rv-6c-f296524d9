@@ -4,11 +4,13 @@
    zůstane předchozí soubor a aplikace běží dál. */
 const fs = require('fs');
 const path = require('path');
+const { isCarrier } = require('../site/diff.js');
 
 const OUT = path.join(__dirname, '..', 'site', 'data', 'osm.json');
 const URL_ = process.env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter';
 const SHOPS = { convenience: 'vecerka', supermarket: 'potraviny', tobacco: 'tabak', 'e-cigarette': 'tabak', kiosk: 'tabak', newsagent: 'tabak',
-  gift: 'suvenyry', souvenir: 'suvenyry', mobile_phone: 'obchod' };
+  gift: 'suvenyry', souvenir: 'suvenyry', mobile_phone: 'obchod',
+  general: 'vecerka', food: 'potraviny', alcohol: 'napoje', beverages: 'napoje' };
 
 function query(district) {
   const re = '^(' + Object.keys(SHOPS).join('|') + ')$';
@@ -24,7 +26,8 @@ function toPlace(el, dist) {
   if (!cat || typeof lat !== 'number' || typeof lon !== 'number') return null;
   const no = [t['addr:conscriptionnumber'], t['addr:streetnumber']].filter(Boolean).join('/') || t['addr:housenumber'] || '';
   const street = [t['addr:street'] || t['addr:place'] || '', no].filter(Boolean).join(' ');
-  return { id: 'osm-' + el.type[0] + el.id, name: t.name || t.brand || t.operator || '', street: street,
+  const carrier = [t.name, t.brand, t.operator].some((v) => v && isCarrier(v));
+  return { carrier: carrier || undefined, id: 'osm-' + el.type[0] + el.id, name: t.name || t.brand || t.operator || '', street: street,
     psc: String(t['addr:postcode'] || '').replace(/\s/g, ''), dist: dist, cat: cat, lat: +lat.toFixed(5), lon: +lon.toFixed(5) };
 }
 

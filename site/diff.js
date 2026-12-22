@@ -67,6 +67,23 @@
   var COMMON = /^(praha|market|mini|shop|store|potraviny|vecerka|tabak|tobacco|exchange|smenarna|souvenir|souvenirs|gift|gifts|bohemia|czech|prague|group|trade|company|spol)$/;
   function nameWords(n) { return norm(n).split(/[^a-z0-9]+/).filter(function (w) { return w.length >= 4 && !COMMON.test(w); }); }
   function meters(a, b) { var y = (a.lat - b.lat) * 111200, x = (a.lon - b.lon) * 71500; return Math.sqrt(x * x + y * y); }
+  /* Operátoři mají vlastní distribuci, obchodnímu týmu nepatří mezi leady ani do přehledů. */
+  function isCarrier(name) {
+    var n = norm(name);
+    return /(^|[^a-z0-9])(t-mobile|vodafone)($|[^a-z0-9])/.test(n) || /(^|[^a-z0-9])o2 (czech|family|prodejna|store)/.test(n) || /^\s*o2\s*$/.test(n);
+  }
+  function dropCarriers(data) {
+    ['premises', 'events', 'closed'].forEach(function (k) { if (data && data[k]) data[k] = data[k].filter(function (x) { return !isCarrier(x.name); }); });
+    return data;
+  }
+  /* obchod v mapě bez adresy: nejbližší známá adresa do 40 m, ať jde najít podle ulice */
+  function nearStreet(o, grid, cell) {
+    var la = Math.round(o.lat * 1000), lo = Math.round(o.lon * 700), best = null, d = 40;
+    for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) (grid[(la + i) + ':' + (lo + j)] || []).forEach(function (p) {
+      var m = meters(p, o); if (m <= d && /\d/.test(p.street || '')) { d = m; best = p; }
+    });
+    return best;
+  }
   /* premises = provozovny z registru, places = obchody z mapy.
      Stejné místo: stejná adresa nebo do 40 m, a k tomu shodné slovo v názvu nebo (na stejné adrese) stejná kategorie.
      Vrací { upgrades: {id: kategorie z mapy}, extras: obchody, které v registru nenašel }. */
@@ -79,6 +96,7 @@
     });
     var GENERIC = { obchod: 1, ostatni: 1, sluzby: 1, kancelar: 1 };
     places.forEach(function (o) {
+      if (o.carrier || isCarrier(o.name)) return;
       var same = {}, cand = [];
       addrKeys(o.street).forEach(function (k) { (byAddr[k] || []).forEach(function (p) { if (p.dist === o.dist && !same[p.id]) { same[p.id] = 1; cand.push(p); } }); });
       var la = Math.round(o.lat * 1000), lo = Math.round(o.lon * 700);
@@ -87,7 +105,8 @@
       cand.forEach(function (p) { if (!hit && !used[p.id] && nameWords(p.name).some(function (w) { return words.indexOf(w) !== -1; })) hit = p; });
       if (!hit) cand.forEach(function (p) { if (!hit && !used[p.id] && same[p.id] && p.cat === o.cat) hit = p; });
       if (hit) { used[hit.id] = 1; if (GENERIC[hit.cat] && o.cat !== 'obchod') upgrades[hit.id] = o.cat; return; }
-      extras.push({ id: o.id, ico: '', name: o.name || CATS[o.cat] || 'Obchod', street: o.street || 'bez adresy v mapě', psc: o.psc || '', dist: o.dist, cat: o.cat, nace: '', obor: '', lat: o.lat, lon: o.lon, src: 'osm' });
+      var near = o.street ? null : nearStreet(o, grid, cell);
+      extras.push({ id: o.id, ico: '', name: o.name || CATS[o.cat] || 'Obchod', street: o.street || (near ? 'poblíž ' + near.street : 'bez adresy v mapě'), noAddr: !o.street, psc: o.psc || '', dist: o.dist, cat: o.cat, nace: '', obor: '', lat: o.lat, lon: o.lon, src: 'osm' });
     });
     return { upgrades: upgrades, extras: extras };
   }
@@ -326,7 +345,7 @@
   }
 
   return {
-    CATS: CATS, norm: norm, matchQuery: matchQuery, matchOsm: matchOsm, addrKey: addrKey, addrKeys: addrKeys, inferCat: inferCat, daysBetween: daysBetween,
+    CATS: CATS, norm: norm, matchQuery: matchQuery, matchOsm: matchOsm, isCarrier: isCarrier, dropCarriers: dropCarriers, addrKey: addrKey, addrKeys: addrKeys, inferCat: inferCat, daysBetween: daysBetween,
     parseCsv: parseCsv, detectColumns: detectColumns, rowsToPremises: rowsToPremises, applyDiff: applyDiff
   };
 });

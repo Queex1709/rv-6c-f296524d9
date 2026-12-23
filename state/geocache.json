@@ -246,5 +246,17 @@
  "Jana Masaryka 364/23, 12000 Praha, Czechia": {
   "lat": 50.07146,
   "lon": 14.43797
+ },
+ "12000 Praha - Vinohrady, 12000 Praha, Czechia": {
+  "lat": 50.06069,
+  "lon": 14.45971
+ },
+ "Wilsonova, 11000 Praha, Czechia": {
+  "lat": 50.07973,
+  "lon": 14.43055
+ },
+ "náměstí Míru, 12000 Praha, Czechia": {
+  "lat": 50.0751,
+  "lon": 14.43737
  }
 }

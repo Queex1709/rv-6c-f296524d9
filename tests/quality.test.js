@@ -17,3 +17,16 @@ assert.ok(v.has('a0'));
 assert.ok(!v.has('c0'), 'obchody v centrech zůstávají');
 assert.ok(!v.has('b0') && !v.has('m0') && !v.has('n0') && !v.has('s0'));
 console.log('OK   dohledané vs. nové, virtuální adresy');
+
+/* kam se dávají karty */
+{
+  const k = (name, cat, extra, distrib) => D.salesKind(Object.assign({ name }, extra), cat, distrib);
+  const eq = require('assert').strictEqual;
+  eq(k('Hotel Praha', 'obchod'), 'ne'); eq(k('Restaurace U Malířů', 'potraviny'), 'ne'); eq(k('IF Cafe', 'pecivo'), 'ne');
+  eq(k('ARTE Hair Salon', 'obchod'), 'ne'); eq(k('Anna Jírová', 'sluzby'), 'ne'); eq(k('Základní škola', 'ostatni'), 'ne');
+  eq(k('Bistro And Market', 'stravovani'), 'ano'); eq(k('HDS Relay', 'obchod'), 'ano'); eq(k('Minimarket Perlova', 'sluzby'), 'ano');
+  eq(k('MobilEko.cz', 'obchod'), 'ano'); eq(k('Phi Nguyen', 'vietnamska'), 'ano'); eq(k('Vladimír Hnilička', 'obchod'), 'overit');
+  eq(k('Optika Nova', 'obchod'), 'ne'); eq(k('Cokoli', 'kancelar', {}, true), 'ano'); eq(k('Vodafone', 'obchod'), 'ne');
+  eq(D.nameCat('Marketing Group s.r.o.'), '');
+  console.log('OK   kam se dávají SIM karty');
+}

@@ -98,6 +98,36 @@
   function nameWords(n) { return norm(n).split(/[^a-z0-9]+/).filter(function (w) { return w.length >= 4 && !COMMON.test(w); }); }
   function meters(a, b) { var y = (a.lat - b.lat) * 111200, x = (a.lon - b.lon) * 71500; return Math.sqrt(x * x + y * y); }
   /* Operátoři mají vlastní distribuci, obchodnímu týmu nepatří mezi leady ani do přehledů. */
+  /* Kam se dávají SIM karty (podle seznamu distribuce): večerky, potraviny, trafiky, suvenýry, směnárny, mobily a foto.
+     Ne do hotelů, restaurací, kanceláří, služeb. */
+  var CARDCATS = { vecerka: 1, potraviny: 1, delikatesy: 1, tabak: 1, suvenyry: 1, smenarna: 1, vietnamska: 1, napoje: 1, ovoce: 1 };
+  var NOT_PLACE = /hotel|hostel|penzion|pension|apartm|restaur|kavarn|\bcafe|coffee|bistr|pizz|vytopn|\bbar\b|\bpub\b|pivnic|hospod|hostinec|jidelna|klinik|advokat|salon|studio|kadern|masaz/;
+  var NOT_SHOP = /optik|lekarn|drogeri|kvetin|klenot|zlatnict|jewel|fashion|\bmoda\b|obuv|shoes|boutique|butik|knih|galeri|nabytek|kosmet|textil|sport|\bauto|stavb|realit|design|interier|antik|starozit/;
+  /* kategorie, kterou prozradí sám název (má přednost před obecnou živností) */
+  function nameCat(name) {
+    var n = norm(name);
+    if (/skola|gymnazium/.test(n)) return '';
+    if (/\brelay\b|trafik|tabak|tobacco|\bkiosk|\bvape/.test(n)) return 'tabak';
+    if (/smenarn|exchange|\bchange\b/.test(n)) return 'smenarna';
+    if (/souvenir|suvenyr/.test(n)) return 'suvenyry';
+    if (/potraviny/.test(n)) return 'potraviny';
+    if (/vecerk|mini ?market|super ?market|\bmarket\b|\bmart\b|grocery/.test(n)) return 'vecerka';
+    return '';
+  }
+  /* 'ano' = sem karty patří, 'overit' = obecný obchod, sortiment z registru nevíme, 'ne' = nepatří */
+  function salesKind(x, cat, distrib) {
+    if (distrib) return 'ano';
+    var n = norm(x.name);
+    if (isCarrier(x.name) || /skola|gymnazium/.test(n)) return 'ne';
+    if (nameCat(x.name)) return 'ano';
+    if (NOT_PLACE.test(n)) return 'ne';
+    if (CARDCATS[cat]) return 'ano';
+    if (cat !== 'obchod') return 'ne';
+    /* z mapy se jako „obchod“ berou jen prodejny mobilů */
+    if (x.src === 'osm' || /mobil|\bgsm\b|telefon|iphone|\bfoto/.test(n)) return 'ano';
+    return NOT_SHOP.test(n) ? 'ne' : 'overit';
+  }
+
   function isCarrier(name) {
     var n = norm(name);
     return /(^|[^a-z0-9])(t-mobile|vodafone)($|[^a-z0-9])/.test(n) || /(^|[^a-z0-9])o2 (czech|family|prodejna|store)/.test(n) || /^\s*o2\s*$/.test(n);
@@ -393,7 +423,7 @@
   }
 
   return {
-    CATS: CATS, norm: norm, matchQuery: matchQuery, matchOsm: matchOsm, isCarrier: isCarrier, dropCarriers: dropCarriers, addrKey: addrKey, addrKeys: addrKeys, inferCat: inferCat, daysBetween: daysBetween,
+    CATS: CATS, norm: norm, matchQuery: matchQuery, matchOsm: matchOsm, isCarrier: isCarrier, nameCat: nameCat, salesKind: salesKind, CARDCATS: CARDCATS, dropCarriers: dropCarriers, addrKey: addrKey, addrKeys: addrKeys, inferCat: inferCat, daysBetween: daysBetween,
     parseCsv: parseCsv, detectColumns: detectColumns, rowsToPremises: rowsToPremises, applyDiff: applyDiff, isLate: isLate, virtualIds: virtualIds
   };
 });

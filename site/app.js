@@ -44,9 +44,14 @@
     return '';
   }
   /* kategorie: AI určení (jen s jistotou vysoká/střední) má přednost před pravidly */
-  var NOSALES = { kancelar: 1, ubytovani: 1, stravovani: 1 }; /* sem se SIM karty nedistribuují */
+  function kindOf(x) { return D.salesKind(x, effCat(x), distribOf(x)); } /* patří sem SIM karty? ano / overit / ne */
+  function checkTag(x) { return kindOf(x) === 'overit' ? ' <span class="aitag" title="Obecný obchod: sortiment z registru nevíme, ověřte na místě">ověřit</span>' : ''; }
   var SHOPCATS = { vecerka: 1, potraviny: 1, delikatesy: 1, tabak: 1, suvenyry: 1, smenarna: 1, vietnamska: 1, obchod: 1, stravovani: 1, ovoce: 1, pecivo: 1, napoje: 1 };
   function effCat(x) {
+    var k = rawCat(x), byName = D.nameCat(x.name);
+    return byName && !D.CARDCATS[k] ? byName : k;
+  }
+  function rawCat(x) {
     if (x.osmCat) return x.osmCat; /* mapa říká, co se v obchodě opravdu prodává */
     if (x.src === 'osm') return x.cat;
     var a = state.aity && state.aity[x.id];
@@ -55,7 +60,7 @@
     return a.k;
   }
   function catName(x) { return CATS[effCat(x)] || 'Ostatní'; }
-  function catHtml(x) { var a = state.aity && state.aity[x.id]; var ai = a && a.j !== 'n' && effCat(x) === a.k; return esc(catName(x)) + (ai ? ' <span class="aitag" title="Kategorie určila AI (' + (a.j === 'v' ? 'jistě' : 'spíše') + ')">AI</span>' : ''); }
+  function catHtml(x) { var a = state.aity && state.aity[x.id]; var ai = a && a.j !== 'n' && effCat(x) === a.k; return esc(catName(x)) + (ai ? ' <span class="aitag" title="Kategorie určila AI (' + (a.j === 'v' ? 'jistě' : 'spíše') + ')">AI</span>' : '') + checkTag(x); }
   function todayIso() { return isoDate(new Date()); }
   function addDays(iso, n) { var d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return isoDate(d); }
 
@@ -258,7 +263,7 @@
   /* skóre leadu: čerstvost + typ provozu (co operátora zajímá) + ověření AI; místa s naší distribucí nemají skóre */
   var CATW = { vecerka: 40, tabak: 40, vietnamska: 35, suvenyry: 35, smenarna: 30, potraviny: 25, delikatesy: 20, napoje: 20, pecivo: 15, ovoce: 15, obchod: 15, stravovani: 10, sluzby: 5, ostatni: 0, kancelar: -30, ubytovani: -30 };
   function leadScore(e) {
-    if (!e || e.type === 'zruseno' || e.type === 'dohledano' || distribOf(e) || NOSALES[effCat(e)]) return 0;
+    if (!e || e.type === 'zruseno' || e.type === 'dohledano' || distribOf(e) || kindOf(e) === 'ne') return 0;
     var age = Math.max(0, D.daysBetween(e.d, todayIso()));
     var sc = (age <= 3 ? 30 : (age <= 7 ? 15 : (age <= 14 ? 5 : 0))) + (CATW[effCat(e)] || 0) + (e.type === 'najemce' ? 5 : 0);
     var a = state.aiv && state.aiv[e.id];
@@ -286,11 +291,14 @@
   }
   function filteredEvents() { return state.data.events.filter(function (e) { return pass(e, true); }); }
   function filteredPremises() { return state.data.premises.filter(function (p) { return pass(p, false); }); }
+  /* filtr „Jen prodejní místa“: v přehledu míst jen jisté prodejny, mezi změnami i neurčené obchody k ověření */
   function isOffice(x) {
     if (!state.noOffice) return false;
-    var k = effCat(x);
+    if (state.cat !== 'all' && effCat(x) === state.cat) return false;
+    var k = kindOf(x);
+    if (k === 'ano') return false;
     if (state.cat === 'all' && state.virtual && state.virtual.has(x.id)) return true;
-    return !!NOSALES[k] && k !== state.cat;
+    return k === 'ne' || !x.type;
   }
   function inDistrict(list) { return list.filter(function (x) { return (state.district === 'all' || x.dist === state.district) && !isOffice(x); }); }
 
@@ -431,7 +439,7 @@
       card('Nové provozovny (7 dní)', 'background:var(--accent-soft);color:var(--accent)', '<svg ' + a + '><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M12 13v4M10 15h4"/></svg>', wkNew.length, split(wkNew, 'Za posledních 7 dní')) +
       card('Změna nájemce na stejné adrese', 'background:var(--amber-soft);color:var(--amber-ink)', '<svg ' + a + '><path d="M4 8h14l-3-3"/><path d="M20 16H6l3 3"/></svg>', wkSwap.length, split(wkSwap, 'Za posledních 7 dní')) +
       card('Nové leady bez naší distribuce', 'background:var(--blue-soft);color:var(--blue)', '<svg ' + a + '><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>', open.length, 'Sem poslat OZ jako první') +
-      card(state.noOffice ? 'Prodejní místa (bez kanceláří, hotelů, restaurací)' : 'Celkem sledovaných POS', 'background:var(--gray-soft);color:var(--gray-ink)', '<svg ' + a + '><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>', fmtNum(prs.length), totalSub) +
+      card(state.noOffice ? 'Prodejní místa pro SIM karty' : 'Celkem sledovaných POS', 'background:var(--gray-soft);color:var(--gray-ink)', '<svg ' + a + '><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>', fmtNum(prs.length), totalSub) +
       '<div class="card act"><div class="h"><div>Aktivita za posledních 14 dní <span class="sub" style="font-weight:500">· <span style="color:var(--accent)">■</span> nové provozovny <span style="color:#F0A63C">■</span> změny nájemce</span></div></div><div class="bars">' + bars + '</div><div class="bars-l">' + labels + '</div></div>';
   }
 
@@ -658,7 +666,7 @@
   /* ---------- export ---------- */
   function exportNew() {
     var since = addDays(todayIso(), -6);
-    var evs = state.data.events.filter(function (e) { return (e.type === 'nova' || e.type === 'najemce') && e.d >= since && !distribOf(e) && !NOSALES[effCat(e)] && !state.virtual.has(e.id); })
+    var evs = state.data.events.filter(function (e) { return (e.type === 'nova' || e.type === 'najemce') && e.d >= since && !distribOf(e) && kindOf(e) !== 'ne' && !state.virtual.has(e.id); })
       .sort(function (a, b) { return a.d < b.d ? 1 : (a.d > b.d ? -1 : 0); });
     if (!evs.length) { alert('Za posledních 7 dní nejsou žádné nové leady bez distribuce.'); return; }
     var rows = [['Datum', 'Typ', 'Subjekt', 'IČO', 'Adresa', 'PSČ', 'Městská část', 'Kategorie', 'AI ověření', 'Stav oslovení', 'Dříve (název)', 'Mapy.cz']]

@@ -112,7 +112,7 @@ Gemini je vypnuté (podmínky Googlu pro EHP vyžadují placenou službu). Kateg
 
 V repozitáři: Settings → Secrets and variables → Actions. `NTFY_TOPIC` (tajný název tématu v aplikaci ntfy) zapne push notifikace o nových místech.
 
-- Kanceláře se v aplikaci výchozím nastavením skrývají (karty SIM se tam nedistribuují). Přepínač **Jen prodejní místa** (skrývá kanceláře, hotely a restaurace) je mezi rychlými filtry. Operátoři (O2, T-Mobile, Vodafone) se nezobrazují vůbec.
+- Kanceláře se v aplikaci výchozím nastavením skrývají (karty SIM se tam nedistribuují). Přepínač **Jen prodejní místa** ukazuje místa, kam se karty dávají (večerky, potraviny, trafiky, suvenýry, směnárny, mobily a foto, a místa ze seznamu distribuce). Hotely, restaurace, služby a kanceláře skrývá. Obecné obchody s neznámým sortimentem jsou jen mezi změnami se štítkem „ověřit“. Pravidla: `salesKind` v `site/diff.js`. Operátoři (O2, T-Mobile, Vodafone) se nezobrazují vůbec.
 - **Nově dohledáno:** zahájení je o víc než 75 dní starší než zjištění. Nepočítá se mezi nové provozovny a neposílá se v notifikaci.
 - **Virtuální adresy:** na adrese s více než 20 místy a méně než 30 % konkrétních obchodů se služby a nezařazené záznamy schovají pod přepínačem Jen prodejní místa.
 - Notifikace (`scripts/notify.js`) chodí po nočním běhu jen o nových místech, která ještě nebyla oznámena. Stav je v `state/notified.json`.

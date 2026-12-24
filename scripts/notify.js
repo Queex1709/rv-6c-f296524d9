@@ -10,7 +10,7 @@ const TYPES = path.join(ROOT, 'site', 'data', 'ai-types.json');
 const STATE = path.join(ROOT, 'state', 'notified.json');
 const TOPIC = process.env.NTFY_TOPIC;
 const SITE = process.env.SITE_URL || 'https://queex1709.github.io/rv-6c-f296524d9/';
-const { isCarrier, isLate } = require('../site/diff.js');
+const { isCarrier, isLate, salesKind, nameCat } = require('../site/diff.js');
 const NAMES = { vecerka: 'večerka', potraviny: 'potraviny', delikatesy: 'delikatesy', ovoce: 'ovoce', pecivo: 'pečivo', napoje: 'nápoje', tabak: 'tabák', suvenyry: 'suvenýry', smenarna: 'směnárna', vietnamska: 'vietnamská prodejna', obchod: 'obchod', stravovani: 'stravování', sluzby: 'služby', kancelar: 'kancelář', ubytovani: 'ubytování', ostatni: '' };
 const W = { vecerka: 40, tabak: 40, vietnamska: 35, suvenyry: 35, smenarna: 30, potraviny: 25, delikatesy: 20, napoje: 20, pecivo: 15, ovoce: 15, obchod: 15, stravovani: 10, sluzby: 5, ostatni: 0, kancelar: -30, ubytovani: -30 };
 const today = new Date().toISOString().slice(0, 10);
@@ -28,7 +28,7 @@ async function push(title, message, hot) {
   let types = {}; try { types = JSON.parse(fs.readFileSync(TYPES, 'utf8')); } catch (x) {}
   let st = null; try { st = JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch (x) {}
   const evs = (data.events || []).filter((e) => e.type !== 'zruseno');
-  const cat = (e) => { const a = types[e.id]; return a && a.j !== 'n' && !(a.k === 'ostatni' && e.cat !== 'ostatni') ? a.k : e.cat; };
+  const cat = (e) => { const a = types[e.id]; const k = a && a.j !== 'n' && !(a.k === 'ostatni' && e.cat !== 'ostatni') ? a.k : e.cat; return nameCat(e.name) || k; };
   fs.mkdirSync(path.dirname(STATE), { recursive: true });
   if (!st) {
     fs.writeFileSync(STATE, JSON.stringify({ sent: evs.map((e) => e.id), at: today }));
@@ -36,7 +36,7 @@ async function push(title, message, hot) {
     console.log('První běh: stávající události zapamatovány, zkušební zpráva odeslána.'); return;
   }
   const sent = new Set(st.sent || []);
-  const fresh = evs.filter((e) => !sent.has(e.id) && !isLate(e) && cat(e) !== 'kancelar' && cat(e) !== 'ubytovani' && cat(e) !== 'stravovani' && !isCarrier(e.name) && days(e.d, today) <= 7);
+  const fresh = evs.filter((e) => !sent.has(e.id) && !isLate(e) && salesKind(e, cat(e), false) !== 'ne' && !isCarrier(e.name) && days(e.d, today) <= 7);
   fresh.sort((a, b) => (W[cat(b)] || 0) - (W[cat(a)] || 0));
   if (fresh.length) {
     const hot = fresh.filter((e) => (W[cat(e)] || 0) >= 30);

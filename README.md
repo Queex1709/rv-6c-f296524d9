@@ -134,3 +134,11 @@ Aktualizace seznamu: připravit JSON `{"source":"…","at":"RRRR-MM-DD","rows":[
 `DIST_PASS="heslo" node scripts/encrypt-distribution.js soubor.json`, poté commit `distribution.enc.json`.
 
 Pozor: starší verze souboru v historii gitu zůstaly veřejně dostupné. Pokud je obsah pro Vodafone důvěrný, je jediné spolehlivé řešení založit repozitář znovu.
+
+## Sdílené stavy oslovení (Firebase, zdarma)
+
+1. Firebase Console → Authentication: zapnout Email/Password, vytvořit účty (Users → Add user) a v Settings → User actions vypnout „Enable create (sign-up)“.
+2. Firestore → Rules: vložit obsah `firestore.rules`, doplnit e-maily týmu, Publish.
+3. V aplikaci: Data a import → Sdílené stavy.
+
+Tarif Spark neumí zálohy. Jako zálohu si jednou týdně stáhněte Excel; historie změn je ve Firestore v kolekci `history`.

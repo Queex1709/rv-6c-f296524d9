@@ -9,11 +9,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="vendor/leaflet.css?v=33">
-<link rel="stylesheet" href="vendor/MarkerCluster.css?v=33">
-<link rel="stylesheet" href="style.css?v=33">
-<link rel="stylesheet" href="style-m.css?v=33">
-<link rel="stylesheet" href="style-vf.css?v=33">
+<link rel="stylesheet" href="vendor/leaflet.css?v=34">
+<link rel="stylesheet" href="vendor/MarkerCluster.css?v=34">
+<link rel="stylesheet" href="style.css?v=34">
+<link rel="stylesheet" href="style-m.css?v=34">
+<link rel="stylesheet" href="style-vf.css?v=34">
 <script>
 /* motiv se nastaví hned, aby při načtení neblikal */
 (function () {
@@ -250,7 +250,7 @@ if(window.matchMedia('(pointer:coarse)').matches&&S&&S<=820&&L>=860){d.classList
   </section>
 
   <p class="foot" id="foot"></p>
-  <p class="foot" style="margin-top:0">Verze aplikace 33</p>
+  <p class="foot" style="margin-top:0">Verze aplikace 34</p>
 </main>
 
 <dialog id="instDlg" style="max-width:420px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:22px">
@@ -267,6 +267,19 @@ if(window.matchMedia('(pointer:coarse)').matches&&S&&S<=820&&L>=860){d.classList
   </div>
   <div class="dlg-b">
     <div class="dsec" id="srcStatus"><h3>Stav zdrojů dat</h3><p class="sub">Načítám…</p></div>
+    <div class="dsec" id="cloudBox">
+      <h3>Sdílené stavy (tým)</h3>
+      <p class="sub" id="cloudState" aria-live="polite"></p>
+      <form id="cloudForm" style="display:flex;flex-direction:column;gap:8px">
+        <label class="sub" for="cloudMail">E-mail</label>
+        <input type="email" class="field" id="cloudMail" autocomplete="username" required>
+        <label class="sub" for="cloudPass">Heslo k týmovému účtu</label>
+        <input type="password" class="field" id="cloudPass" autocomplete="current-password" required>
+        <div class="group"><button type="submit" class="btn dl">Přihlásit</button><button type="button" class="btn sec" id="cloudReset">Zapomenuté heslo</button></div>
+      </form>
+      <div class="group" id="cloudOut" hidden><button type="button" class="btn sec" id="cloudSync">Načíst teď</button><button type="button" class="btn sec" id="cloudLogout">Odhlásit</button></div>
+      <div class="res" id="resCloud" hidden aria-live="polite"></div>
+    </div>
     <div class="dsec" id="sharedBox" hidden>
       <h3>Sdílený seznam distribuce</h3>
       <p class="sub" id="sharedState"></p>
@@ -301,12 +314,13 @@ if(window.matchMedia('(pointer:coarse)').matches&&S&&S<=820&&L>=860){d.classList
   </div>
 </dialog>
 
-<script src="vendor/leaflet.js?v=33"></script>
-<script src="vendor/leaflet.markercluster.js?v=33"></script>
-<script src="vendor/xlsx.full.min.js?v=33"></script>
-<script src="diff.js?v=33"></script>
-<script src="app.js?v=33"></script>
-<script src="ai.js?v=33"></script>
+<script src="vendor/leaflet.js?v=34"></script>
+<script src="vendor/leaflet.markercluster.js?v=34"></script>
+<script src="vendor/xlsx.full.min.js?v=34"></script>
+<script src="diff.js?v=34"></script>
+<script src="cloud.js?v=34"></script>
+<script src="app.js?v=34"></script>
+<script src="ai.js?v=34"></script>
 <script>/* na telefonu začíná legenda mapy sbalená, aby nezakrývala mapu */
 if (window.matchMedia('(max-width:700px)').matches || document.documentElement.classList.contains('m')) document.getElementById('legend').open = false;</script>
 </body>

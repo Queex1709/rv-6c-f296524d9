@@ -455,7 +455,7 @@
         '<div role="cell" style="min-width:0"><div class="b">' + catHtml(e) + '</div><div class="sub">' + esc(naceText(e)) + '</div>' + aiBadge(e) + '</div>' +
         '<div role="cell">' + distBadge(e) + '</div>' +
         '<div role="cell">' + (e.type === 'zruseno' ? '<span class="sub">—</span>' :
-          '<button type="button" class="cycle" data-act="cycle" data-val="' + esc(e.id) + '" aria-label="Stav oslovení: ' + STATUS[statusOf(e)].label + '. Změnit na ' + STATUS[NEXT[statusOf(e)]].label + '">' + statusPill(e) + '</button>') + '</div>' +
+          '<button type="button" class="cycle" title="' + esc(whoText(e.id)) + '" data-act="cycle" data-val="' + esc(e.id) + '" aria-label="Stav oslovení: ' + STATUS[statusOf(e)].label + '. Změnit na ' + STATUS[NEXT[statusOf(e)]].label + '">' + statusPill(e) + '</button>') + '</div>' +
         '</div>';
     }).join('');
   }
@@ -471,6 +471,7 @@
           '<div style="margin-top:2px;font-size:13px">' + esc(e.street) + ', ' + esc(distName(e.dist)) + '</div>' +
           (e.type === 'najemce' && e.prevName ? '<div class="prev">Dříve: ' + esc(e.prevName) + '</div>' : '') +
           '<div class="sub">' + catHtml(e) + ' · ' + fmtDate(e.d) + '</div>' + aiBadge(e) + mapLink(e) +
+          (whoText(e.id) ? '<small class="kwho">' + esc(whoText(e.id)) + '</small>' : '') +
           '<button type="button" class="kmove" data-act="cycle" data-val="' + esc(e.id) + '">' + (s === 'uzavreno' ? 'Vrátit na Nový lead' : 'Posunout na: ' + STATUS[NEXT[s]].label) + '</button></div>';
       }).join('') : '<div class="colempty">Zatím nic. Karty sem můžete přetáhnout myší.</div>';
       return '<div class="col" data-drop="' + s + '"><div class="colhd" style="border-top-color:' + STATUS[s].bar + '"><b>' + STATUS[s].label + '</b><span class="cnt">' + items.length + '</span></div><div class="colbody">' + body + '</div></div>';
@@ -787,17 +788,64 @@
   function resetLocal() {
     kvDel('local'); kvDel('statuses'); state.statuses = {}; pending = null;
     return Promise.all([loadRemote(), loadOsm()]).then(function (v) { var d = D.dropCarriers(v[0]); state.data = d; state.mode = d.demo ? 'demo' : 'github'; addOsm(v[1]); }).catch(function () { state.data = { premises: [], events: [], closed: [], demo: false }; state.mode = 'github'; })
-      .then(function () { prepare(); render(); show($('resReset'), 'Nahraná data a stavy oslovení byly smazány.'); });
+      .then(function () { prepare(); render(); show($('resReset'), 'Nahraná data a stavy oslovení byly smazány.'); if (C.info().email) location.reload(); });
   }
   function resetDist() {
     kvDel('distrib'); state.distrib = null; render(); show($('resReset'), 'Seznam distribuce byl smazán.');
   }
 
+  /* ---------- sdílené stavy ---------- */
+  var C = window.RadarCloud;
+  function whoText(id) {
+    var m = C.who(id); if (!m || !m.by) return '';
+    return 'Změnil(a) ' + m.by.split('@')[0] + (m.at ? ', ' + fmtDate(isoDate(new Date(m.at))) : '');
+  }
+  function renderCloud() {
+    var i = C.info();
+    $('cloudForm').hidden = !!i.email; $('cloudOut').hidden = !i.email;
+    $('cloudState').textContent = !i.email ? 'Po přihlášení uvidí stavy oslovení celý tým. Bez přihlášení zůstávají jen v tomto zařízení.'
+      : 'Přihlášen(a): ' + i.email + '. ' + (i.error ? i.error + ' ' : '') + (i.waiting ? 'Čeká na odeslání: ' + i.waiting + '.' : (i.error ? '' : 'Vše je uložené.'));
+  }
+  function startCloud() {
+    C.init({
+      getStatuses: function () { return state.statuses; },
+      apply: function (changes) {
+        var diff = false;
+        Object.keys(changes).forEach(function (id) { if (statusOf({ id: id }) !== changes[id]) { state.statuses[id] = changes[id]; diff = true; } });
+        if (diff) { kvSet('statuses', state.statuses); if (dragId === null) render(); }
+      },
+      changed: renderCloud
+    });
+    var res = $('resCloud');
+    $('cloudForm').addEventListener('submit', function (e) {
+      e.preventDefault(); res.hidden = true;
+      C.login($('cloudMail').value.trim(), $('cloudPass').value).then(function () { $('cloudPass').value = ''; render(); renderCloud(); })
+        .catch(function (x) { show(res, esc(x.message), true); });
+    });
+    $('cloudReset').addEventListener('click', function () {
+      var mail = $('cloudMail').value.trim();
+      if (!mail) { show(res, 'Nejdřív vyplňte e-mail.', true); return; }
+      C.resetPassword(mail).then(function () { show(res, 'Pokud účet existuje, přijde e-mail s odkazem na nové heslo.'); }).catch(function (x) { show(res, esc(x.message), true); });
+    });
+    $('cloudSync').addEventListener('click', function () { C.sync().then(render); });
+    $('cloudLogout').addEventListener('click', function () { C.logout(); res.hidden = true; render(); });
+    function tick() { if (!document.hidden && !state.data.demo) C.sync(); }
+    setInterval(tick, 60000);
+    document.addEventListener('visibilitychange', tick);
+    window.addEventListener('online', tick);
+    renderCloud();
+    if (state.data.demo) $('cloudBox').hidden = true; else C.sync();
+  }
+
   /* ---------- události ---------- */
   function cycle(id) {
     var cur = state.statuses[id] || 'novy';
-    state.statuses[id] = NEXT[cur];
+    setStatus(id, NEXT[cur]);
+  }
+  function setStatus(id, status) {
+    state.statuses[id] = status;
     kvSet('statuses', state.statuses);
+    C.set(id, status);
   }
   document.addEventListener('click', function (e) {
     var el = e.target.closest ? e.target.closest('[data-act]') : null;
@@ -839,7 +887,7 @@
   document.addEventListener('drop', function (e) {
     var col = e.target.closest ? e.target.closest('[data-drop]') : null; if (!col || dragId === null) return;
     e.preventDefault();
-    state.statuses[dragId] = col.getAttribute('data-drop'); kvSet('statuses', state.statuses);
+    setStatus(dragId, col.getAttribute('data-drop'));
     dragId = null; render();
   });
   document.addEventListener('dragend', function () { dragId = null; render(); });
@@ -945,6 +993,7 @@
       }
       kvSet('lastSeen', todayIso());
       render();
+      startCloud();
       if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').then(function (reg) { try { reg.update(); } catch (x) { /* nic */ } }).catch(function () { /* bez offline režimu */ });
     });
   }

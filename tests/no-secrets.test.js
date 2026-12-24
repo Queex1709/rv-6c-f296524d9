@@ -25,6 +25,8 @@ const textFiles = files.filter(f => !/\.(png|jpg|jpeg|gif|ico|woff2?|zip)$/i.tes
 const hits = [];
 textFiles.forEach(f => {
   let s; try { s = fs.readFileSync(path.join(root, f), 'utf8'); } catch (e) { return; }
+  /* jediná výjimka: veřejný klíč webové aplikace Firebase, přístup hlídají firestore.rules */
+  if (f === 'site/cloud.js') s = s.replace(/apiKey: 'AIzaSyAc4[0-9A-Za-z_-]+'/, '');
   patterns.forEach(p => { if (p[0].test(s)) hits.push(f + ': ' + p[1]); });
 });
 ok(hits.length === 0, 'v obsahu souborů nejsou klíče ani tokeny' + (hits.length ? ' → ' + hits.join('; ') : ''));

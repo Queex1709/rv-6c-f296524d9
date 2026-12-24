@@ -57,22 +57,6 @@ jobs:
           fi
           exit $rc
 
-      - name: AI třídění provozoven (Gemini)
-        if: ${{ steps.sync.outcome == 'success' }}
-        continue-on-error: true
-        timeout-minutes: 30
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: node scripts/ai-classify.js
-
-      - name: AI ověření nových provozoven (Gemini)
-        if: ${{ steps.sync.outcome == 'success' }}
-        continue-on-error: true
-        timeout-minutes: 15
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: node scripts/ai-verify.js
-
       - name: Notifikace do mobilu (ntfy)
         if: ${{ steps.sync.outcome == 'success' }}
         continue-on-error: true

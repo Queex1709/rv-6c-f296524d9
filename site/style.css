@@ -424,3 +424,10 @@ body.v-map .charts,body.v-ai .charts{display:none}
 .sdot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:6px;background:#9ca3af}
 .sdot.ok{background:#22a35a}.sdot.bad{background:#e0301e}
 .runs{margin:4px 0 0;padding-left:18px;font-size:12.5px;color:var(--muted,#6b7280)}
+
+.badge.t-dohledano{border:1px dashed var(--line);color:var(--gray-ink);background:var(--gray-soft)}
+/* menší monitory: sloupce se zúží, aby se stav oslovení neusekl */
+@media (min-width:821px) and (max-width:1420px){
+  .row,.thead{grid-template-columns:96px 130px minmax(180px,1.5fr) minmax(150px,1.1fr) minmax(150px,1fr) 128px 130px;column-gap:12px;padding-left:16px;padding-right:16px}
+  .table.pos .row,.table.pos .thead{grid-template-columns:minmax(220px,1.6fr) minmax(170px,1.1fr) minmax(170px,1fr) 140px 90px}
+}

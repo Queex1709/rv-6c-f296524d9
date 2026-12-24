@@ -171,6 +171,24 @@
     return 'ostatni';
   }
 
+  /* zahájení o víc než 75 dní starší než zjištění = jen nově dohledaný záznam, ne novinka */
+  function isLate(e) { return !!(e && e.since && daysBetween(e.since, e.d) > 75); }
+  /* adresa s více než 20 místy, kde konkrétní obchody tvoří méně než 30 %: služby a nezařazené záznamy jsou nejspíš virtuální sídla.
+     Kategorie obchod se neschovává, jinak by zmizely prodejny v obchodních centrech (Palladium). */
+  var SPECIFIC = { vecerka: 1, potraviny: 1, delikatesy: 1, ovoce: 1, pecivo: 1, napoje: 1, tabak: 1, suvenyry: 1, smenarna: 1, vietnamska: 1 };
+  function virtualIds(premises, catOf) {
+    var by = {}, out = new Set();
+    premises.forEach(function (p) { var k = addrKey(p.street); (by[k] = by[k] || []).push(p); });
+    Object.keys(by).forEach(function (k) {
+      var list = by[k];
+      if (!k || list.length <= 20) return;
+      var shops = list.filter(function (p) { return SPECIFIC[catOf(p)]; }).length;
+      if (shops / list.length >= 0.3) return;
+      list.forEach(function (p) { if ((catOf(p) === 'sluzby' || catOf(p) === 'ostatni') && p.src !== 'osm' && !p.osmCat) out.add(p.id); });
+    });
+    return out;
+  }
+
   function daysBetween(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 86400000); }
 
   /* ---------- CSV ---------- */
@@ -376,6 +394,6 @@
 
   return {
     CATS: CATS, norm: norm, matchQuery: matchQuery, matchOsm: matchOsm, isCarrier: isCarrier, dropCarriers: dropCarriers, addrKey: addrKey, addrKeys: addrKeys, inferCat: inferCat, daysBetween: daysBetween,
-    parseCsv: parseCsv, detectColumns: detectColumns, rowsToPremises: rowsToPremises, applyDiff: applyDiff
+    parseCsv: parseCsv, detectColumns: detectColumns, rowsToPremises: rowsToPremises, applyDiff: applyDiff, isLate: isLate, virtualIds: virtualIds
   };
 });

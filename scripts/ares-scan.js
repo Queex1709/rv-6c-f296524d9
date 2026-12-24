@@ -411,6 +411,9 @@ async function run(prev, today) {
     });
   });
   Object.keys(prev.premises).forEach((id) => { const p = prev.premises[id]; delete p.since; });
+  /* datum zahájení prohledaných provozoven; k událostem ho doplní sync.js */
+  const since = {};
+  Object.keys(result).forEach((ico) => result[ico].forEach((p) => { if (p.since) since[p.id] = p.since; }));
 
   Object.keys(st.miss).forEach((i) => { if (!prevBy[i]) delete st.miss[i]; });
   fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
@@ -419,7 +422,7 @@ async function run(prev, today) {
     ', zpomaleno kvůli odmítnutí ' + stats.throttled + 'x, kódy ' + JSON.stringify(stats.codes) + ', konečná rychlost ' + (1000 / rate.gap).toFixed(1) + '/s, prohledáno ' + Object.keys(result).length + ' IČO, tiše přidáno ' + silent + '.');
   if (stats.calls > 50 && stats.errors > stats.calls * 0.5) throw new Error('ARES odpovídá chybami u většiny dotazů, zkontrolujte ARES_BASE a dostupnost.');
   console.log('Pojistka: ' + stats.held + ' IČO s prázdnou odpovědí ponecháno beze změny (zánik až po ' + G.EMPTY_STREAK + ' opakováních).');
-  return { cur: cur, silent: silent, stats: stats, queued: queue.length, scanned: Object.keys(result).length, mandatoryQueued: mandatoryQueued, mandatoryDone: mandatoryDone, rosRows: rosRows };
+  return { since: since, cur: cur, silent: silent, stats: stats, queued: queue.length, scanned: Object.keys(result).length, mandatoryQueued: mandatoryQueued, mandatoryDone: mandatoryDone, rosRows: rosRows };
 }
 
 /* Po schválení výsledku (úplný sken, žádná podezřelá změna) se rozpracovaný stav stane platným. */

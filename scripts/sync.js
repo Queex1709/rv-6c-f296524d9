@@ -141,6 +141,7 @@ async function notify(created) {
   /* kategorie se přepočítají pravidly z oboru (kanceláře, ubytování…) u všech míst i událostí */
   Object.keys(out.state.premises).forEach((k) => { const p = out.state.premises[k]; p.cat = D.inferCat(p.nace, p.name, p.obor); });
   out.state.events.forEach((e) => { const p = out.state.premises[e.id]; e.cat = p ? p.cat : D.inferCat(e.nace, e.name, e.obor); });
+  if (aresInfo) out.state.events.forEach((e) => { if (e.type !== 'zruseno' && aresInfo.since[e.id]) e.since = aresInfo.since[e.id]; });
   const nZ = out.created.filter((e) => e.type === 'zruseno').length, nN = out.created.length - nZ;
   const mc = G.massChange(Object.keys(prev.premises).length, nZ, out.created.filter((e) => e.type !== 'zruseno').length);
   if (!baseline && mc.blocked) {

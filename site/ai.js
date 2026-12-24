@@ -285,6 +285,7 @@
         loadedCfg = true;
         A.kvGet('ai').then(function (c) {
           if (c) { for (var k in c) if (Object.prototype.hasOwnProperty.call(cfg, k)) cfg[k] = c[k]; }
+          cfg.provider = 'ollama'; cfg.geminiKey = ''; /* Gemini vypnuto: podmínky pro EHP chtějí placenou službu */
           showProv(); bind(); ready = true; refreshLeads(); ctxInfo();
           if ((cfg.provider === 'ollama' && cfg.ollamaModel) || (cfg.provider === 'gemini' && cfg.geminiKey)) refreshModels(true);
         });

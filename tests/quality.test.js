@@ -28,5 +28,6 @@ console.log('OK   dohledané vs. nové, virtuální adresy');
   eq(k('MobilEko.cz', 'obchod'), 'ano'); eq(k('Phi Nguyen', 'vietnamska'), 'ano'); eq(k('Vladimír Hnilička', 'obchod'), 'overit');
   eq(k('Optika Nova', 'obchod'), 'ne'); eq(k('Cokoli', 'kancelar', {}, true), 'ano'); eq(k('Vodafone', 'obchod'), 'ne');
   eq(D.nameCat('Marketing Group s.r.o.'), '');
+  eq(k('Zastavárna Vinohrady', 'obchod'), 'ano'); eq(k('BLACK POINT PARFÉMY', 'obchod'), 'ne'); eq(k('Pekárna Kabát', 'pecivo'), 'ne');
   console.log('OK   kam se dávají SIM karty');
 }

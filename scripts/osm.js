@@ -11,7 +11,7 @@ const URLS = process.env.OVERPASS_URL ? [process.env.OVERPASS_URL] : ['https://o
 /* naposledy nasazená mapa: nasazení bez nové mapy ji nesmí z webu smazat */
 const PREV = process.env.OSM_PREV_URL || 'https://queex1709.github.io/rv-6c-f296524d9/data/osm.json';
 const SHOPS = { convenience: 'vecerka', supermarket: 'potraviny', tobacco: 'tabak', 'e-cigarette': 'tabak', kiosk: 'tabak', newsagent: 'tabak',
-  gift: 'suvenyry', souvenir: 'suvenyry', mobile_phone: 'obchod',
+  gift: 'suvenyry', souvenir: 'suvenyry', mobile_phone: 'obchod', pawnbroker: 'obchod',
   general: 'vecerka', food: 'potraviny', alcohol: 'napoje', beverages: 'napoje' };
 
 function query(district) {

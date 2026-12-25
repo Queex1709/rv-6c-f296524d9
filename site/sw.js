@@ -1,6 +1,6 @@
 /* Offline režim: vždy se nejdřív zkusí síť (aby se nikdy nemíchala stará a nová verze souborů),
    při výpadku se použije poslední uložená verze. Při změně souborů zvyšte číslo verze. */
-var CACHE = 'radar-v35';
+var CACHE = 'radar-v36';
 
 self.addEventListener('install', function () { self.skipWaiting(); });
 

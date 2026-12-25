@@ -98,11 +98,11 @@
   function nameWords(n) { return norm(n).split(/[^a-z0-9]+/).filter(function (w) { return w.length >= 4 && !COMMON.test(w); }); }
   function meters(a, b) { var y = (a.lat - b.lat) * 111200, x = (a.lon - b.lon) * 71500; return Math.sqrt(x * x + y * y); }
   /* Operátoři mají vlastní distribuci, obchodnímu týmu nepatří mezi leady ani do přehledů. */
-  /* Kam se dávají SIM karty (podle seznamu distribuce): večerky, potraviny, trafiky, suvenýry, směnárny, mobily a foto.
+  /* Kam se dávají SIM karty (podle seznamu distribuce): večerky, potraviny, trafiky, suvenýry, směnárny, mobily a foto, zastavárny.
      Ne do hotelů, restaurací, kanceláří, služeb. */
   var CARDCATS = { vecerka: 1, potraviny: 1, delikatesy: 1, tabak: 1, suvenyry: 1, smenarna: 1, vietnamska: 1, napoje: 1, ovoce: 1 };
   var NOT_PLACE = /hotel|hostel|penzion|pension|apartm|restaur|kavarn|\bcafe|coffee|bistr|pizz|vytopn|\bbar\b|\bpub\b|pivnic|hospod|hostinec|jidelna|klinik|advokat|salon|studio|kadern|masaz/;
-  var NOT_SHOP = /optik|lekarn|drogeri|kvetin|klenot|zlatnict|jewel|fashion|\bmoda\b|obuv|shoes|boutique|butik|knih|galeri|nabytek|kosmet|textil|sport|\bauto|stavb|realit|design|interier|antik|starozit/;
+  var NOT_SHOP = /optik|lekarn|drogeri|parfum|parfem|kvetin|klenot|zlatnict|jewel|fashion|\bmoda\b|obuv|shoes|boutique|butik|knih|galeri|nabytek|kosmet|textil|sport|\bauto|stavb|realit|design|interier|antik|starozit/;
   /* kategorie, kterou prozradí sám název (má přednost před obecnou živností) */
   function nameCat(name) {
     var n = norm(name);
@@ -119,11 +119,11 @@
     if (distrib) return 'ano';
     var n = norm(x.name);
     if (isCarrier(x.name) || /skola|gymnazium/.test(n)) return 'ne';
-    if (nameCat(x.name)) return 'ano';
+    if (nameCat(x.name) || /zastavarn|pawn/.test(n)) return 'ano';
     if (NOT_PLACE.test(n)) return 'ne';
     if (CARDCATS[cat]) return 'ano';
     if (cat !== 'obchod') return 'ne';
-    /* z mapy se jako „obchod“ berou jen prodejny mobilů */
+    /* z mapy se jako „obchod“ berou jen prodejny mobilů a zastavárny */
     if (x.src === 'osm' || /mobil|\bgsm\b|telefon|iphone|\bfoto/.test(n)) return 'ano';
     return NOT_SHOP.test(n) ? 'ne' : 'overit';
   }

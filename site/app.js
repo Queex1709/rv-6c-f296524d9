@@ -24,7 +24,7 @@
   var state = {
     posLimit: 300, view: 'events', district: 'all', type: 'all', dist: 'all', cat: 'all', q: '', hot: false, week: false, noOffice: lsGet('radar-office') !== '0',
     data: { premises: [], events: [], closed: [], demo: false }, mode: 'github',
-    statuses: {}, distrib: null, shared: null, lastSeen: null, evByPrem: {}, banner: ''
+    statuses: {}, hidden: {}, distrib: null, shared: null, lastSeen: null, evByPrem: {}, banner: ''
   };
 
   /* ---------- pomocné ---------- */
@@ -205,6 +205,7 @@
     }).catch(function (e) { show(res, esc(e.message), true); });
   }
   function renderShared() {
+    renderHidden();
     var el = $('sharedBox'); if (!el) return;
     el.hidden = !state.sharedEnc && !state.shared;
     $('sharedState').textContent = state.shared ? 'Odemčeno: ' + fmtNum(state.shared.count) + ' míst (' + (state.shared.source || '') + ').' : 'Zamčeno. Zadejte heslo, které máte od správce.';
@@ -273,6 +274,7 @@
   function isHot(e) { return leadScore(e) >= 60; }
   function hotTag(e) { return isHot(e) ? ' <span class="hottag" title="Čerstvý lead v zajímavém oboru bez naší distribuce">HORKÝ</span>' : ''; }
   function pass(x, withType) {
+    if (isHidden(x)) return false;
     var icoQuery = /^\s*\d{8}\s*$/.test(state.q); /* přesné IČO se najde i mezi kancelářemi a hotely */
     if (!icoQuery && isOffice(x)) return false;
     if (state.hot || state.week) {
@@ -300,7 +302,104 @@
     if (state.cat === 'all' && state.virtual && state.virtual.has(x.id)) return true;
     return k === 'ne' || !x.type;
   }
-  function inDistrict(list) { return list.filter(function (x) { return (state.district === 'all' || x.dist === state.district) && !isOffice(x); }); }
+  function isHidden(x) { return Object.prototype.hasOwnProperty.call(state.hidden, x.id); } /* „Sem karty nepatří“ */
+  function inDistrict(list) { return list.filter(function (x) { return (state.district === 'all' || x.dist === state.district) && !isHidden(x) && !isOffice(x); }); }
+  function hideBtn(x) { return '<button type="button" class="hidebtn" data-act="hide" data-val="' + esc(x.id) + '">Sem karty nepatří</button>'; }
+
+  /* zvýraznění hledaných slov, bez ohledu na diakritiku */
+  function hl(text) {
+    text = String(text == null ? '' : text);
+    var words = D.norm(state.q).split(/[\s,.;]+/).filter(function (w) { return w.length >= 2; });
+    if (!words.length) return esc(text);
+    var plain = Array.prototype.map.call(text, function (ch) { return ch.normalize('NFD').charAt(0).toLowerCase(); }).join('');
+    var mark = [];
+    words.forEach(function (w) { for (var i = plain.indexOf(w); i !== -1; i = plain.indexOf(w, i + 1)) for (var k = i; k < i + w.length; k++) mark[k] = true; });
+    var out = '', i = 0;
+    while (i < text.length) {
+      var j = i; while (j < text.length && !mark[j] === !mark[i]) j++;
+      out += mark[i] ? '<mark>' + esc(text.slice(i, j)) + '</mark>' : esc(text.slice(i, j));
+      i = j;
+    }
+    return out;
+  }
+  /* při hledání jdou nahoru shody v názvu */
+  function byRelevance(list) {
+    if (!state.q) return list;
+    var w = D.norm(state.q).split(' ')[0];
+    function score(x) { var n = D.norm(x.name); return n.indexOf(w) === 0 ? 0 : (n.indexOf(w) !== -1 ? 1 : 2); }
+    return list.map(function (x, i) { return [score(x), i, x]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (a) { return a[2]; });
+  }
+  /* proč něco nevidím: shody schované filtrem, shody v jiné záložce */
+  function renderHints() {
+    var el = $('hints'), v = state.view, out = '';
+    if (state.q && v !== 'ai') {
+      var fn = (v === 'events' || v === 'board') ? filteredEvents : filteredPremises;
+      if (state.noOffice) {
+        var shown = fn().length; state.noOffice = false; var all = fn().length; state.noOffice = true;
+        if (all > shown) out += '<button type="button" class="hint" data-act="showall">Filtr „Jen prodejní místa“ skrývá další shody: ' + fmtNum(all - shown) + '. Ukázat</button>';
+      }
+      if (v === 'events' || v === 'board') {
+        var n = filteredPremises().length;
+        if (n) out += '<button type="button" class="hint" data-act="view" data-val="pos">Ve všech místech odpovídá ' + fmtNum(n) + '. Otevřít</button>';
+      }
+    }
+    el.innerHTML = out; el.hidden = !out;
+  }
+
+  var toastTimer = null;
+  function toast(text, undo) {
+    var el = $('toast');
+    el.innerHTML = '<span></span>' + (undo ? '<button type="button">Vrátit</button>' : '');
+    el.firstChild.textContent = text;
+    if (undo) el.lastChild.onclick = function () { el.hidden = true; undo(); };
+    el.hidden = true; void el.offsetWidth; el.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.hidden = true; }, 6000);
+  }
+  function unhide(id) { delete state.hidden[id]; kvSet('hidden', state.hidden); render(); renderHidden(); }
+  function hide(id, btn) {
+    var x = state.data.premises.filter(function (p) { return p.id === id; })[0] || state.data.events.filter(function (e) { return e.id === id; })[0];
+    if (!x) return;
+    state.hidden[id] = { name: x.name, street: x.street }; kvSet('hidden', state.hidden);
+    var row = btn.closest ? btn.closest('.row, .kc') : null;
+    if (map) map.closePopup();
+    if (row) { row.classList.add('leaving'); setTimeout(render, 220); } else render();
+    toast('Schováno: ' + x.name, function () { unhide(id); });
+  }
+  function renderHidden() {
+    var ids = Object.keys(state.hidden);
+    $('hiddenState').textContent = ids.length ? 'Schovali jste ' + ids.length + '. Platí jen v tomto zařízení.' : 'Zatím nic. Místo schováte tlačítkem „Sem karty nepatří“.';
+    $('hiddenList').innerHTML = ids.map(function (id) {
+      var h = state.hidden[id];
+      return '<div class="hrow"><span><b>' + esc(h.name) + '</b><br>' + esc(h.street) + '</span><button type="button" class="btn sec" data-act="unhide" data-val="' + esc(id) + '">Vrátit</button></div>';
+    }).join('');
+  }
+
+  /* ---------- týdenní souhrn ---------- */
+  function weekText() {
+    var today = todayIso(), since = addDays(today, -6);
+    var evs = state.data.events.filter(function (e) { return e.d >= since && !isHidden(e) && kindOf(e) !== 'ne' && !state.virtual.has(e.id); });
+    var out = ['Radar provozoven: ' + fmtDate(since) + ' – ' + fmtDate(today), 'Praha 1 a 2, jen místa vhodná pro SIM karty'];
+    [['nova', 'NOVÉ PRODEJNY'], ['najemce', 'ZMĚNA NÁJEMCE'], ['zruseno', 'ZRUŠENÉ']].forEach(function (t) {
+      var list = evs.filter(function (e) { return e.type === t[0]; });
+      out.push('', t[1] + ' (' + list.length + ')');
+      ['P1', 'P2'].forEach(function (d) {
+        var part = list.filter(function (e) { return e.dist === d; });
+        if (!part.length) return;
+        out.push(distName(d) + ':');
+        part.forEach(function (e) {
+          out.push('• ' + e.name + ', ' + e.street + ' (' + catName(e) + ')' +
+            (e.type === 'najemce' && e.prevName ? ', dříve ' + e.prevName : '') +
+            (kindOf(e) === 'overit' ? ' – ověřit' : '') + (distribOf(e) ? ' – máme distribuci' : ''));
+        });
+      });
+    });
+    return out.join('\n');
+  }
+  function openWeek() {
+    $('weekText').value = weekText();
+    $('weekShare').hidden = !navigator.share;
+    $('weekDlg').showModal();
+  }
 
   /* ---------- vykreslení ---------- */
   function btns(defs, cur, act, chip) {
@@ -457,10 +556,10 @@
       return hd + '<div class="row" role="row">' +
         '<div role="cell"><div class="b num-t">' + fmtDate(e.d) + '</div>' + (rel ? '<div class="sub">' + rel + '</div>' : '') + (e.since && e.type !== 'zruseno' ? '<div class="sub">zahájeno ' + fmtDate(e.since) + '</div>' : '') + '</div>' +
         '<div role="cell">' + typeBadge(e) + '</div>' +
-        '<div role="cell" style="min-width:0"><div class="b">' + esc(e.name) + hotTag(e) + '</div><div class="sub num-t">IČO ' + esc(e.ico || '—') + (icpOf(e.id) ? ' · IČP ' + esc(icpOf(e.id)) : '') + '</div>' +
+        '<div role="cell" style="min-width:0"><div class="b">' + hl(e.name) + hotTag(e) + '</div><div class="sub num-t">IČO ' + esc(e.ico || '—') + (icpOf(e.id) ? ' · IČP ' + esc(icpOf(e.id)) : '') + '</div>' +
           (e.type === 'najemce' && e.prevName ? '<div class="prev">Dříve: ' + esc(e.prevName) + (e.prevIco ? ' (IČO ' + esc(e.prevIco) + ')' : '') + '</div>' : '') + '</div>' +
-        '<div role="cell" style="min-width:0"><div style="font-weight:500">' + esc(e.street) + '</div><div class="sub">' + esc((e.psc || '') + ' ' + distName(e.dist)) + '</div>' + mapLink(e) + '</div>' +
-        '<div role="cell" style="min-width:0"><div class="b">' + catHtml(e) + '</div><div class="sub">' + esc(naceText(e)) + '</div>' + aiBadge(e) + '</div>' +
+        '<div role="cell" style="min-width:0"><div style="font-weight:500">' + hl(e.street) + '</div><div class="sub">' + esc((e.psc || '') + ' ' + distName(e.dist)) + '</div>' + mapLink(e) + '</div>' +
+        '<div role="cell" style="min-width:0"><div class="b">' + catHtml(e) + '</div><div class="sub">' + esc(naceText(e)) + '</div>' + aiBadge(e) + hideBtn(e) + '</div>' +
         '<div role="cell">' + distBadge(e) + '</div>' +
         '<div role="cell">' + (e.type === 'zruseno' ? '<span class="sub">—</span>' :
           '<button type="button" class="cycle" title="' + esc(whoText(e.id)) + '" data-act="cycle" data-val="' + esc(e.id) + '" aria-label="Stav oslovení: ' + STATUS[statusOf(e)].label + '. Změnit na ' + STATUS[NEXT[statusOf(e)]].label + '">' + statusPill(e) + '</button>') + '</div>' +
@@ -475,12 +574,12 @@
       var body = items.length ? items.map(function (e) {
         return '<div class="kc" draggable="true" data-id="' + esc(e.id) + '">' +
           '<div class="irow">' + typeBadge(e, true) + distBadge(e, true) + '</div>' +
-          '<div class="b">' + esc(e.name) + hotTag(e) + '</div><div class="sub num-t">IČO ' + esc(e.ico || '—') + '</div>' +
+          '<div class="b">' + hl(e.name) + hotTag(e) + '</div><div class="sub num-t">IČO ' + esc(e.ico || '—') + '</div>' +
           '<div style="margin-top:2px;font-size:13px">' + esc(e.street) + ', ' + esc(distName(e.dist)) + '</div>' +
           (e.type === 'najemce' && e.prevName ? '<div class="prev">Dříve: ' + esc(e.prevName) + '</div>' : '') +
           '<div class="sub">' + catHtml(e) + ' · ' + fmtDate(e.d) + '</div>' + aiBadge(e) + mapLink(e) +
           (whoText(e.id) ? '<small class="kwho">' + esc(whoText(e.id)) + '</small>' : '') +
-          '<button type="button" class="kmove" data-act="cycle" data-val="' + esc(e.id) + '">' + (s === 'uzavreno' ? 'Vrátit na Nový lead' : 'Posunout na: ' + STATUS[NEXT[s]].label) + '</button></div>';
+          hideBtn(e) + '<button type="button" class="kmove" data-act="cycle" data-val="' + esc(e.id) + '">' + (s === 'uzavreno' ? 'Vrátit na Nový lead' : 'Posunout na: ' + STATUS[NEXT[s]].label) + '</button></div>';
       }).join('') : '<div class="colempty">Zatím nic. Karty sem můžete přetáhnout myší.</div>';
       return '<div class="col" data-drop="' + s + '"><div class="colhd" style="border-top-color:' + STATUS[s].bar + '"><b>' + STATUS[s].label + '</b><span class="cnt">' + items.length + '</span></div><div class="colbody">' + body + '</div></div>';
     }).join('') + '</div>';
@@ -492,9 +591,9 @@
     $('posRows').innerHTML = shown.map(function (p) {
       var ev = state.evByPrem[p.id];
       return '<div class="row" role="row">' +
-        '<div role="cell" style="min-width:0"><div class="b">' + esc(p.name) + osmTag(p) + '</div><div class="sub num-t">IČO ' + esc(p.ico || '—') + (icpOf(p.id) ? ' · IČP ' + esc(icpOf(p.id)) : '') + '</div>' +
+        '<div role="cell" style="min-width:0"><div class="b">' + hl(p.name) + osmTag(p) + '</div><div class="sub num-t">IČO ' + esc(p.ico || '—') + (icpOf(p.id) ? ' · IČP ' + esc(icpOf(p.id)) : '') + '</div>' +
           (ev ? '<div style="margin-top:2px">' + typeBadge(ev, true) + '</div>' : '') + '</div>' +
-        '<div role="cell" style="min-width:0"><div style="font-weight:500">' + esc(p.street) + '</div><div class="sub">' + esc(p.psc || '') + '</div>' + mapLink(p) + '</div>' +
+        '<div role="cell" style="min-width:0"><div style="font-weight:500">' + hl(p.street) + '</div><div class="sub">' + esc(p.psc || '') + '</div>' + mapLink(p) + hideBtn(p) + '</div>' +
         '<div role="cell" style="min-width:0"><div class="b">' + catHtml(p) + '</div><div class="sub">' + esc(naceText(p)) + '</div></div>' +
         '<div role="cell">' + distBadge(p) + '</div>' +
         '<div role="cell">' + esc(distName(p.dist)) + '</div></div>';
@@ -532,7 +631,7 @@
       '<div class="ad">' + esc(p.street) + ', ' + esc(distName(p.dist)) + '</div><div class="sub">' + catHtml(p) + (naceText(p) ? ' · ' + esc(naceText(p)) : '') + '</div>' +
       '<div class="irow" style="margin-top:8px">' + distBadge(p, true) + (ev ? typeBadge(ev, true) : '') + '</div>' +
       (ev && ev.type === 'najemce' && ev.prevName ? '<div class="prev">Dříve: ' + esc(ev.prevName) + '</div>' : '') +
-      '<div class="acts"><a href="' + mapUrl(p) + '" target="_blank" rel="noopener noreferrer">Mapy.cz</a><a class="g" href="' + gm + '" target="_blank" rel="noopener noreferrer">Google Mapy</a></div></div>';
+      '<div class="acts"><a href="' + mapUrl(p) + '" target="_blank" rel="noopener noreferrer">Mapy.cz</a><a class="g" href="' + gm + '" target="_blank" rel="noopener noreferrer">Google Mapy</a></div>' + hideBtn(p) + '</div>';
   }
   function clusterIcon(c) {
     var n = c.getChildCount(), cls = n < 25 ? '' : (n < 150 ? ' m' : ' l'), sz = n < 25 ? 38 : (n < 150 ? 46 : 56);
@@ -543,6 +642,11 @@
     L.control.zoom({ position: 'topright' }).addTo(map);
     state.mapStyle = lsGet('radar-mapstyle') || 'auto';
     applyTiles();
+    /* bublina na mapě nepouští kliknutí dál, proto vlastní posluchač */
+    map.on('popupopen', function (e) {
+      var b = e.popup.getElement().querySelector('[data-act=hide]');
+      if (b) b.onclick = function (ev) { ev.stopPropagation(); hide(b.getAttribute('data-val'), b); };
+    });
     ringLayer = L.layerGroup().addTo(map);
     /* pulzující kruhy kolem nových nálezů se ukážou až při přiblížení, jinak se kryjí se shluky */
     map.on('zoomend', function () {
@@ -631,10 +735,11 @@
     var v = state.view, count = 0, total = 0, text = '';
     ['events', 'board', 'map', 'pos', 'ai'].forEach(function (k) { $('view-' + k).hidden = k !== v; });
     $('typeWrap').hidden = (v === 'map' || v === 'pos');
-    $('exportBtn').hidden = (v === 'ai'); $('exportNewBtn').hidden = (v === 'ai');
+    $('exportBtn').hidden = (v === 'ai'); $('exportNewBtn').hidden = (v === 'ai'); $('weekBtn').hidden = (v === 'ai');
     document.body.className = 'v-' + v;
     if (lastView !== v) {
       lastView = v;
+      var box = $('view-' + v); box.classList.remove('enter'); void box.offsetWidth; box.classList.add('enter');
       var narrow = window.matchMedia && window.matchMedia('(max-width:700px)').matches;
       var coll = narrow || v === 'map' || v === 'ai' || v === 'board';
       $('filters').classList.toggle('collapsed', coll); $('filtBtn').setAttribute('aria-expanded', coll ? 'false' : 'true');
@@ -652,10 +757,10 @@
       var ae = filteredEvents(); count = ae.length; total = state.data.events.length;
       text = 'AI pracuje s daty podle aktuálních filtrů';
     } else {
-      var pp = filteredPremises(); renderPos(pp); count = pp.length; total = state.data.premises.length;
+      var pp = byRelevance(filteredPremises()); renderPos(pp); count = pp.length; total = state.data.premises.length;
       text = 'Zobrazeno ' + fmtNum(Math.min(count, state.posLimit)) + ' z ' + fmtNum(count) + ' míst (celkem ' + fmtNum(total) + ')';
     }
-    if (state.q && (v === 'events' || v === 'board')) text += ' · v záložce Všechna POS odpovídá ' + fmtNum(filteredPremises().length) + ' míst';
+    renderHints();
     if (state.fuzzy && count) text = 'Nic přesného, ukazuji podobné. ' + text;
     $('resultText').textContent = text;
     $('empty').hidden = !(count === 0 && v !== 'board' && v !== 'ai');
@@ -666,7 +771,7 @@
   /* ---------- export ---------- */
   function exportNew() {
     var since = addDays(todayIso(), -6);
-    var evs = state.data.events.filter(function (e) { return (e.type === 'nova' || e.type === 'najemce') && e.d >= since && !distribOf(e) && kindOf(e) !== 'ne' && !state.virtual.has(e.id); })
+    var evs = state.data.events.filter(function (e) { return (e.type === 'nova' || e.type === 'najemce') && e.d >= since && !isHidden(e) && !distribOf(e) && kindOf(e) !== 'ne' && !state.virtual.has(e.id); })
       .sort(function (a, b) { return a.d < b.d ? 1 : (a.d > b.d ? -1 : 0); });
     if (!evs.length) { alert('Za posledních 7 dní nejsou žádné nové leady bez distribuce.'); return; }
     var rows = [['Datum', 'Typ', 'Subjekt', 'IČO', 'Adresa', 'PSČ', 'Městská část', 'Kategorie', 'AI ověření', 'Stav oslovení', 'Dříve (název)', 'Mapy.cz']]
@@ -872,7 +977,15 @@
     else if (act === 'dist') { state.dist = val; state.posLimit = 300; }
     else if (act === 'view') { state.view = val; try { window.scrollTo({ top: 0 }); } catch (x) { /* nic */ } }
     else if (act === 'more') state.posLimit += POS_STEP;
-    else if (act === 'cycle') cycle(val);
+    else if (act === 'cycle') {
+      cycle(val); render();
+      var pill = Array.prototype.filter.call(document.querySelectorAll('[data-act=cycle]'), function (b) { return b.getAttribute('data-val') === val && b.offsetParent; })[0];
+      if (pill) pill.classList.add('pop');
+      return;
+    }
+    else if (act === 'hide') { var hb = e.target.closest('[data-act=hide]'); hide(val, hb); return; }
+    else if (act === 'unhide') { unhide(val); return; }
+    else if (act === 'showall') state.noOffice = false;
     else if (act === 'hideBanner') state.banner = '';
     else if (act === 'openDlg') { $('dlg').showModal(); renderShared(); }
     else if (act === 'showNew') { state.banner = ''; state.view = 'events'; state.type = 'all'; }
@@ -915,6 +1028,15 @@
     state.mapStyle = b.getAttribute('data-style'); lsSet('radar-mapstyle', state.mapStyle); applyTiles();
   });
   $('locBtn').addEventListener('click', locateMe);
+  $('weekBtn').addEventListener('click', openWeek);
+  $('weekClose').addEventListener('click', function () { $('weekDlg').close(); });
+  $('weekCopy').addEventListener('click', function () {
+    var t = $('weekText');
+    function done() { $('weekCopy').textContent = 'Zkopírováno'; setTimeout(function () { $('weekCopy').textContent = 'Kopírovat'; }, 2000); }
+    function old() { t.select(); document.execCommand('copy'); done(); }
+    if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(done, old); else old();
+  });
+  $('weekShare').addEventListener('click', function () { navigator.share({ text: $('weekText').value }).catch(function () { /* zrušeno uživatelem */ }); });
   var filtersEl = $('filters');
   $('filtBtn').addEventListener('click', function () {
     var c = filtersEl.classList.toggle('collapsed'); $('filtBtn').setAttribute('aria-expanded', c ? 'false' : 'true');
@@ -983,8 +1105,9 @@
 
   /* ---------- start ---------- */
   function init() {
-    Promise.all([kvGet('local'), kvGet('statuses'), kvGet('distrib'), kvGet('lastSeen'), loadShared(), loadStatus(), loadOsm()]).then(function (v) {
+    Promise.all([kvGet('local'), kvGet('statuses'), kvGet('distrib'), kvGet('lastSeen'), loadShared(), loadStatus(), loadOsm(), kvGet('hidden')]).then(function (v) {
       state.statuses = v[1] || {};
+      state.hidden = v[7] || {};
       if (v[2]) state.distrib = { icos: new Set(v[2].icos), keys: new Set(v[2].keys), name: v[2].name, at: v[2].at, count: v[2].count };
       state.lastSeen = v[3] || null;
       if (v[0]) { state.data = v[0]; state.mode = 'local'; return; }

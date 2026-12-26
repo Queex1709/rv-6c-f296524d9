@@ -54,6 +54,9 @@
     return longForm(norm(q) + ' ').replace(/(\d{3}) (\d{2})(?!\d)/g, '$1$2').split(/[\s,.;]+/).filter(Boolean)
       .reduce(function (o, w) { return o.concat(NICK[w] ? NICK[w].split(' ') : [w]); }, []);
   }
+  /* jak se věcem říká → jak se jmenuje obor nebo název */
+  var SYN = { trafika: 'tabak', trafiky: 'tabak', kiosk: 'tabak', cigarety: 'tabak', samoska: 'vecerka', nonstop: 'vecerka', vinoteka: 'napoje', suvenyry: 'suvenyr', souvenir: 'suvenyr',
+    exchange: 'smenarna', vietnamci: 'vietnamska', vietnamec: 'vietnamska', zastavarny: 'zastavarn', bazar: 'zastavarn' };
   var hayCache = typeof WeakMap === 'function' ? new WeakMap() : null;
   function hayOf(x, extra) {
     var c = hayCache && hayCache.get(x);
@@ -84,6 +87,7 @@
       if (w === 'praha' && words[i + 1] === district) { i++; continue; }
       if (/^\d{1,4}[a-z]?$/.test(w)) { if (!new RegExp('(^|[^0-9])' + w + '($|[^0-9])').test(c.st)) return false; continue; }
       if (c.hay.indexOf(w) !== -1) continue;
+      if (SYN.hasOwnProperty(w) && c.hay.indexOf(SYN[w]) !== -1) continue;
       /* skloňování: večerky, trafiky, směnárny, Vinohradské */
       if (w.length >= 6 && /[aeiouy]$/.test(w) && c.hay.indexOf(w.slice(0, -1)) !== -1) continue;
       if (!fuzzy || w.length < 5 || /\d/.test(w)) return false;
@@ -102,7 +106,7 @@
      Ne do hotelů, restaurací, kanceláří, služeb. */
   var CARDCATS = { vecerka: 1, potraviny: 1, delikatesy: 1, tabak: 1, suvenyry: 1, smenarna: 1, vietnamska: 1, napoje: 1, ovoce: 1 };
   var NOT_PLACE = /hotel|hostel|penzion|pension|apartm|restaur|kavarn|\bcafe|coffee|bistr|pizz|vytopn|\bbar\b|\bpub\b|pivnic|hospod|hostinec|jidelna|klinik|advokat|salon|studio|kadern|masaz/;
-  var NOT_SHOP = /optik|lekarn|drogeri|parfum|parfem|kvetin|klenot|zlatnict|jewel|fashion|\bmoda\b|obuv|shoes|boutique|butik|knih|galeri|nabytek|kosmet|textil|sport|\bauto|stavb|realit|design|interier|antik|starozit/;
+  var NOT_SHOP = /optik|lekarn|drogeri|flower|galler|apop?theka|parfum|parfem|kvetin|klenot|zlatnict|jewel|fashion|\bmoda\b|obuv|shoes|boutique|butik|knih|galeri|nabytek|kosmet|textil|sport|\bauto|stavb|realit|design|interier|antik|starozit/;
   /* kategorie, kterou prozradí sám název (má přednost před obecnou živností) */
   function nameCat(name) {
     var n = norm(name);

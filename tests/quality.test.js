@@ -31,3 +31,9 @@ console.log('OK   dohledané vs. nové, virtuální adresy');
   eq(k('Zastavárna Vinohrady', 'obchod'), 'ano'); eq(k('BLACK POINT PARFÉMY', 'obchod'), 'ne'); eq(k('Pekárna Kabát', 'pecivo'), 'ne');
   console.log('OK   kam se dávají SIM karty');
 }
+
+{
+  const eq = require('assert').strictEqual, x = { id: '1', name: 'U Nováka', street: 'Vodičkova 1', dist: 'P1' };
+  eq(D.matchQuery('trafika', x, 'Tabák'), true); eq(D.matchQuery('samoška', x, 'Večerka / minimarket'), true); eq(D.matchQuery('trafika', x, 'Potraviny'), false);
+  console.log('OK   hledání i podle toho, jak se věcem říká');
+}

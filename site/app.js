@@ -233,17 +233,9 @@
     var coll = new Intl.Collator('cs', { numeric: true }), keys = new Map();
     data.premises.forEach(function (p) { keys.set(p, D.addrKey(String(p.street || '').replace(/^poblíž /, ''))); });
     data.premises.sort(function (a, b) { return (a.dist || '').localeCompare(b.dist || '') || coll.compare(keys.get(a), keys.get(b)); });
-    fillStreets();
     state.evByPrem = {};
     data.events.forEach(function (e) { if (e.type !== 'zruseno') state.evByPrem[e.id] = e; });
     buildShared();
-  }
-
-  function fillStreets() {
-    var el = $('streets'); if (!el) return;
-    var seen = {};
-    state.data.premises.forEach(function (p) { var s = String(p.street || '').replace(/^poblíž /, '').replace(/\s*\d.*$/, ''); if (s && s !== 'bez adresy v mapě') seen[s] = 1; });
-    el.innerHTML = Object.keys(seen).sort().map(function (s) { return '<option value="' + esc(s) + '"></option>'; }).join('');
   }
 
   function loadRemote() {
@@ -761,6 +753,7 @@
       text = 'Zobrazeno ' + fmtNum(Math.min(count, state.posLimit)) + ' z ' + fmtNum(count) + ' míst (celkem ' + fmtNum(total) + ')';
     }
     renderHints();
+    stagger(); countUp(); moveInk();
     if (state.fuzzy && count) text = 'Nic přesného, ukazuji podobné. ' + text;
     $('resultText').textContent = text;
     $('empty').hidden = !(count === 0 && v !== 'board' && v !== 'ai');
@@ -950,6 +943,106 @@
     if (state.data.demo) $('cloudBox').hidden = true; else C.sync();
   }
 
+  /* ---------- našeptávač ---------- */
+  var sugItems = [], sugAt = -1;
+  function recent() { try { return JSON.parse(lsGet('radar-recent')) || []; } catch (e) { return []; } }
+  function remember(q) {
+    q = q.trim(); if (q.length < 2) return;
+    lsSet('radar-recent', JSON.stringify([q].concat(recent().filter(function (r) { return D.norm(r) !== D.norm(q); })).slice(0, 5)));
+  }
+  function suggestions(q) {
+    var n = D.norm(q);
+    if (n.length < 2) return n ? [] : recent().map(function (r) { return { kind: 'Nedávné', label: r, q: r }; });
+    var out = [];
+    Object.keys(CATS).forEach(function (k) {
+      if (out.length < 2 && D.norm(CATS[k]).indexOf(n) !== -1) out.push({ kind: 'Obor', label: CATS[k], cat: k });
+    });
+    var pool = inDistrict(state.data.premises), streets = {}, places = [], seen = {};
+    pool.forEach(function (p) {
+      var st = p.street.replace(/^poblíž /, '').replace(/\s*\d.*$/, '').trim(), ns = D.norm(st);
+      if (st && (ns.indexOf(n) === 0 || ns.indexOf(' ' + n) !== -1)) streets[st] = (streets[st] || 0) + 1;
+      var nm = D.norm(p.name);
+      if (places.length < 200 && !seen[nm] && nm.indexOf(n) !== -1) { seen[nm] = 1; places.push(p); }
+    });
+    Object.keys(streets).sort(function (a, b) { return streets[b] - streets[a]; }).slice(0, 4)
+      .forEach(function (s) { out.push({ kind: 'Ulice', label: s, q: s, n: streets[s] }); });
+    byStart(places, n).slice(0, 4).forEach(function (p) { out.push({ kind: 'Místo', label: p.name, q: p.name, sub: p.street }); });
+    return out;
+  }
+  function byStart(list, n) { return list.slice().sort(function (a, b) { return (D.norm(a.name).indexOf(n) === 0 ? 0 : 1) - (D.norm(b.name).indexOf(n) === 0 ? 0 : 1); }); }
+  function closeSug() { $('sug').hidden = true; sugAt = -1; $('q').setAttribute('aria-expanded', 'false'); $('q').removeAttribute('aria-activedescendant'); }
+  function openSug() {
+    var el = $('sug'); sugItems = suggestions($('q').value); sugAt = -1;
+    if (!sugItems.length) { closeSug(); return; }
+    el.innerHTML = sugItems.map(function (s, i) {
+      return '<div class="sugi" role="option" id="sug' + i + '" data-i="' + i + '" aria-selected="false"><span class="sugk">' + s.kind + '</span><span class="sugl">' + esc(s.label) +
+        (s.sub ? '<small>' + esc(s.sub) + '</small>' : '') + '</span>' + (s.n ? '<b>' + s.n + '</b>' : '') + '</div>';
+    }).join('');
+    el.hidden = false; $('q').setAttribute('aria-expanded', 'true');
+  }
+  function pickSug(i) {
+    var s = sugItems[i]; if (!s) return;
+    if (s.cat) { state.cat = s.cat; state.q = ''; } else { state.q = s.q; remember(s.q); }
+    $('q').value = state.q; state.posLimit = 300; closeSug(); $('q').blur();
+    /* když mezi změnami nic není, ukáže rovnou místa */
+    if ((state.view === 'events' || state.view === 'board') && !filteredEvents().length && filteredPremises().length) state.view = 'pos';
+    render();
+  }
+  function startSuggest() {
+    var q = $('q'), el = $('sug'), t = null;
+    q.addEventListener('input', function () { clearTimeout(t); t = setTimeout(openSug, 120); });
+    q.addEventListener('focus', openSug);
+    q.addEventListener('blur', function () { clearTimeout(t); closeSug(); });
+    q.addEventListener('change', function () { remember(q.value); });
+    /* výběr myší i prstem dřív, než pole ztratí zaměření */
+    el.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    el.addEventListener('click', function (e) { var it = e.target.closest('[data-i]'); if (it) pickSug(+it.getAttribute('data-i')); });
+    q.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { closeSug(); return; }
+      if (e.key === 'Enter') { e.preventDefault(); if (sugAt >= 0) pickSug(sugAt); else { remember(q.value); closeSug(); q.blur(); } return; }
+      if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || el.hidden) return;
+      e.preventDefault();
+      var len = sugItems.length;
+      sugAt = e.key === 'ArrowDown' ? (sugAt + 1) % len : (sugAt <= 0 ? len - 1 : sugAt - 1);
+      Array.prototype.forEach.call(el.children, function (c, i) { c.setAttribute('aria-selected', i === sugAt ? 'true' : 'false'); });
+      q.setAttribute('aria-activedescendant', 'sug' + sugAt);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.querySelector('dialog[open]')) { e.preventDefault(); q.focus(); }
+    });
+  }
+
+  /* ---------- pohyb ---------- */
+  var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+  var listKey = null, lastNums = [];
+  /* řádky naskočí postupně jen po změně filtru, hledání nebo záložky, ne při každém překreslení */
+  function stagger() {
+    var key = [state.view, state.district, state.cat, state.q, state.type, state.dist, state.hot, state.week, state.noOffice].join('|');
+    var el = { events: 'evRows', pos: 'posRows', board: 'view-board' }[state.view];
+    ['evRows', 'posRows', 'view-board'].forEach(function (id) { $(id).classList.remove('stagger'); });
+    if (el && key !== listKey) { void $(el).offsetWidth; $(el).classList.add('stagger'); }
+    listKey = key;
+  }
+  function countUp() {
+    Array.prototype.forEach.call(document.querySelectorAll('#cards .num'), function (el, i) {
+      var text = el.textContent, to = +text.replace(/\D/g, ''), from = lastNums[i] || 0, t0 = null;
+      lastNums[i] = to;
+      if (still || from === to || !window.requestAnimationFrame) return;
+      requestAnimationFrame(function step(now) {
+        if (t0 === null) t0 = now;
+        var k = Math.min(1, (now - t0) / 500);
+        el.textContent = k < 1 ? fmtNum(Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)))) : text;
+        if (k < 1) requestAnimationFrame(step);
+      });
+    });
+  }
+  /* podtržení aktivní záložky se plynule přesune */
+  function moveInk() {
+    var on = document.querySelector('#tabs .tab.on'), ink = $('tabInk');
+    if (!on || !ink) return;
+    ink.style.width = on.offsetWidth + 'px'; ink.style.transform = 'translateX(' + on.offsetLeft + 'px)';
+  }
+
   /* ---------- události ---------- */
   function cycle(id) {
     var cur = state.statuses[id] || 'novy';
@@ -1125,6 +1218,9 @@
       kvSet('lastSeen', todayIso());
       render();
       startCloud();
+      startSuggest();
+      window.addEventListener('resize', moveInk);
+      if (document.fonts) document.fonts.ready.then(moveInk);
       if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').then(function (reg) { try { reg.update(); } catch (x) { /* nic */ } }).catch(function () { /* bez offline režimu */ });
     });
   }

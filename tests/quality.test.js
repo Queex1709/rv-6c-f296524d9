@@ -37,3 +37,10 @@ console.log('OK   dohledané vs. nové, virtuální adresy');
   eq(D.matchQuery('trafika', x, 'Tabák'), true); eq(D.matchQuery('samoška', x, 'Večerka / minimarket'), true); eq(D.matchQuery('trafika', x, 'Potraviny'), false);
   console.log('OK   hledání i podle toho, jak se věcem říká');
 }
+
+{
+  const eq = require('assert').strictEqual, x = { id: '1', ico: '27636593', name: 'K-mart', street: 'Vodičkova 30/12', dist: 'P1' };
+  ['vodickova30', 'ulice Vodičkova', '276 36 593', 'IČO 27636593', 'kmart', 'K-mart'].forEach(q => eq(D.matchQuery(q, x, ''), true, q));
+  eq(D.matchQuery('vodickova 99', x, ''), false);
+  console.log('OK   hledání snese různé zápisy');
+}

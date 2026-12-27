@@ -51,7 +51,11 @@
   var NICK = { vaclavak: 'vaclavske namesti', staromak: 'staromestske namesti', karlak: 'karlovo namesti', mirak: 'namesti miru', jirak: 'jiriho z podebrad', pavlak: 'pavlova' };
   function longForm(s) { return s.replace(/(^|[^a-z])nam(\.| )/g, '$1namesti ').replace(/(^|[^a-z])nabr(\.| )/g, '$1nabrezi ').replace(/(^|[^a-z])tr\./g, '$1trida ').replace(/\s+/g, ' '); }
   function queryWords(q) {
-    return longForm(norm(q) + ' ').replace(/(\d{3}) (\d{2})(?!\d)/g, '$1$2').split(/[\s,.;]+/).filter(Boolean)
+    var t = norm(q)
+      .replace(/\b(\d{3}) (\d{2}) (\d{3})\b/g, '$1$2$3') /* IČO psané s mezerami */
+      .replace(/([a-z]{4,})(\d)/g, '$1 $2');            /* vodickova30 */
+    return longForm(t + ' ').replace(/(\d{3}) (\d{2})(?!\d)/g, '$1$2').split(/[\s,.;]+/)
+      .filter(function (w) { return w && !/^(ulice|ul|ico|icp|ip|cislo)$/.test(w); })
       .reduce(function (o, w) { return o.concat(NICK[w] ? NICK[w].split(' ') : [w]); }, []);
   }
   /* jak se věcem říká → jak se jmenuje obor nebo název */
@@ -87,6 +91,9 @@
       if (w === 'praha' && words[i + 1] === district) { i++; continue; }
       if (/^\d{1,4}[a-z]?$/.test(w)) { if (!new RegExp('(^|[^0-9])' + w + '($|[^0-9])').test(c.st)) return false; continue; }
       if (c.hay.indexOf(w) !== -1) continue;
+      /* K-mart = kmart, Q-mart = qmart */
+      var tight = w.replace(/[^a-z0-9]/g, '');
+      if (tight.length >= 4 && norm(x.name).replace(/[^a-z0-9]/g, '').indexOf(tight) !== -1) continue;
       if (SYN.hasOwnProperty(w) && c.hay.indexOf(SYN[w]) !== -1) continue;
       /* skloňování: večerky, trafiky, směnárny, Vinohradské */
       if (w.length >= 6 && /[aeiouy]$/.test(w) && c.hay.indexOf(w.slice(0, -1)) !== -1) continue;

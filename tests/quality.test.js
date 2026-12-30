@@ -44,3 +44,12 @@ console.log('OK   dohledané vs. nové, virtuální adresy');
   eq(D.matchQuery('vodickova 99', x, ''), false);
   console.log('OK   hledání snese různé zápisy');
 }
+
+/* lékaři se neukazují */
+{
+  const assert = require('assert');
+  const D = require('../site/diff.js');
+  ['MUDr. Jan Adam', 'Zubní ordinace', 'Městská poliklinika Praha', 'MVDr. Alžběta Kozubová', 'Prague Dental Clinic, s.r.o.', 'Čínský Lékař'].forEach((n) => assert.ok(D.isDoctor(n), n));
+  ['Dominik Mudra', 'Radka Mudrochová', 'Jana Mudrová, DiS.', 'Lékárna U Anděla', 'Večerka Na Florenci'].forEach((n) => assert.ok(!D.isDoctor(n), n));
+  assert.strictEqual(D.dropCarriers({ premises: [{ name: 'MUDr. X' }, { name: 'Potraviny Y' }] }).premises.length, 1);
+}

@@ -129,7 +129,7 @@
   function salesKind(x, cat, distrib) {
     if (distrib) return 'ano';
     var n = norm(x.name);
-    if (isCarrier(x.name) || /skola|gymnazium/.test(n)) return 'ne';
+    if (isCarrier(x.name) || isDoctor(x.name) || /skola|gymnazium/.test(n)) return 'ne';
     if (nameCat(x.name) || /zastavarn|pawn/.test(n)) return 'ano';
     if (NOT_PLACE.test(n)) return 'ne';
     if (CARDCATS[cat]) return 'ano';
@@ -143,8 +143,11 @@
     var n = norm(name);
     return /(^|[^a-z0-9])(t-mobile|vodafone)($|[^a-z0-9])/.test(n) || /(^|[^a-z0-9])o2 (czech|family|prodejna|store)/.test(n) || /^\s*o2\s*$/.test(n);
   }
+  /* lékaři, zubaři, kliniky a veterináři: SIM karty se tam nedávají, neukazují se vůbec */
+  var DOCTOR = /(^|[^a-z])((mudr|mddr|mvdr|lekar)($|[^a-z])|lekarsk|ordinac|poliklinik|klinik|stomatolog|zubn|dental|dentist|dentaln|dentalo|gynekolog|pediatr|ortopedi|chirurg|dermatolog|fyzioterap|rehabilitac|veterin)/;
+  function isDoctor(name) { return DOCTOR.test(norm(name)); }
   function dropCarriers(data) {
-    ['premises', 'events', 'closed'].forEach(function (k) { if (data && data[k]) data[k] = data[k].filter(function (x) { return !isCarrier(x.name); }); });
+    ['premises', 'events', 'closed'].forEach(function (k) { if (data && data[k]) data[k] = data[k].filter(function (x) { return !isCarrier(x.name) && !isDoctor(x.name); }); });
     return data;
   }
   /* obchod v mapě bez adresy: nejbližší známá adresa do 40 m, ať jde najít podle ulice */
@@ -167,7 +170,7 @@
     });
     var GENERIC = { obchod: 1, ostatni: 1, sluzby: 1, kancelar: 1 };
     places.forEach(function (o) {
-      if (o.carrier || isCarrier(o.name)) return;
+      if (o.carrier || isCarrier(o.name) || isDoctor(o.name)) return;
       var same = {}, cand = [];
       addrKeys(o.street).forEach(function (k) { (byAddr[k] || []).forEach(function (p) { if (p.dist === o.dist && !same[p.id]) { same[p.id] = 1; cand.push(p); } }); });
       var la = Math.round(o.lat * 1000), lo = Math.round(o.lon * 700);
@@ -434,7 +437,7 @@
   }
 
   return {
-    CATS: CATS, norm: norm, matchQuery: matchQuery, matchOsm: matchOsm, isCarrier: isCarrier, nameCat: nameCat, salesKind: salesKind, CARDCATS: CARDCATS, dropCarriers: dropCarriers, addrKey: addrKey, addrKeys: addrKeys, inferCat: inferCat, daysBetween: daysBetween,
+    CATS: CATS, norm: norm, matchQuery: matchQuery, matchOsm: matchOsm, isCarrier: isCarrier, isDoctor: isDoctor, nameCat: nameCat, salesKind: salesKind, CARDCATS: CARDCATS, dropCarriers: dropCarriers, addrKey: addrKey, addrKeys: addrKeys, inferCat: inferCat, daysBetween: daysBetween,
     parseCsv: parseCsv, detectColumns: detectColumns, rowsToPremises: rowsToPremises, applyDiff: applyDiff, isLate: isLate, virtualIds: virtualIds
   };
 });

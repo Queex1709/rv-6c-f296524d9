@@ -17,4 +17,16 @@ assert(!D.isCarrier('CO2 Bar') && !D.isCarrier('Potraviny Nguyen'));
 const c = D.matchOsm(reg, [o('n4', 'O2', 'Mánesova 5', 'obchod'), Object.assign(o('n5', 'Mobily', '', 'obchod'), { carrier: true }), o('n6', 'Večerka', '', 'vecerka')]);
 assert.deepStrictEqual(c.extras.map((x) => x.id), ['osm-n6'], 'operátoři se nepřidávají');
 assert(/^poblíž /.test(c.extras[0].street) && c.extras[0].noAddr, 'bez adresy se doplní nejbližší známá');
+/* jméno z výlohy se u spárovaného obchodu nesmí ztratit, jinak ho hledání nenajde */
+const shop = (id, name, brand, operator) => Object.assign(o(id, name, 'Vinohradská 48', 'vecerka'), { brand, operator });
+const one = (name, cat) => [p('1', name, 'Vinohradská 1234/48', cat || 'vecerka')];
+assert.deepStrictEqual(D.matchOsm(one('Nguyen Van Minh'), [shop('n7', 'Žabka')]).aliases, { 1: 'Žabka' });
+assert.deepStrictEqual(D.matchOsm(one('Žabka a.s.'), [shop('n8', 'Žabka')]).aliases, {}, 'stejné jméno se nezdvojuje');
+assert.deepStrictEqual(D.matchOsm(one('Nguyen Van Minh'), [shop('n9', 'U Pepy', 'Žabka')]).aliases, { 1: 'U Pepy, Žabka' });
+assert.deepStrictEqual(D.matchOsm(one('Jan Novák', 'kancelar'), [shop('n10', 'Potraviny', undefined, 'Jan Novák')]).extras, [], 'provozovatel z mapy pomáhá spárovat');
+assert.strictEqual(D.matchOsm([], [shop('n11', 'U Pepy', 'Žabka')]).extras[0].aka, 'Žabka', 'i nespárovaný obchod se dá najít podle značky');
+const z = toPlace({ type: 'node', id: 9, lat: 50.1, lon: 14.4, tags: { shop: 'convenience', name: 'U Pepy', brand: 'Žabka', operator: 'Tesco Franchise Stores ČR' } }, 'P1');
+assert.deepStrictEqual([z.name, z.brand, z.operator], ['U Pepy', 'Žabka', 'Tesco Franchise Stores ČR']);
+const z2 = toPlace({ type: 'node', id: 10, lat: 50.1, lon: 14.4, tags: { shop: 'convenience', name: 'Žabka', brand: 'Žabka' } }, 'P1');
+assert.deepStrictEqual([z2.brand, z2.operator], [undefined, undefined], 'co je už v názvu, se neukládá podruhé');
 console.log('OK   mapa obchodů: párování, doplnění kategorie, nové obchody');

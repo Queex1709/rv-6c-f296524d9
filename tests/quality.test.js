@@ -29,6 +29,12 @@ console.log('OK   dohledané vs. nové, virtuální adresy');
   eq(k('Optika Nova', 'obchod'), 'ne'); eq(k('Cokoli', 'kancelar', {}, true), 'ano'); eq(k('Vodafone', 'obchod'), 'ne');
   eq(D.nameCat('Marketing Group s.r.o.'), '');
   eq(k('Zastavárna Vinohrady', 'obchod'), 'ano'); eq(k('BLACK POINT PARFÉMY', 'obchod'), 'ne'); eq(k('Pekárna Kabát', 'pecivo'), 'ne');
+  /* řetězce potravin mívají v registru jako první živnost pekařskou nebo hostinskou, karty se u nich ale prodávají */
+  eq(k('ALBERT', 'pecivo'), 'ano'); eq(k('Albert Česká republika, s.r.o.', 'pecivo'), 'ano'); eq(k('Prodejna Lidl', 'stravovani'), 'ano');
+  eq(k('Lidl Česká republika s.r.o.', 'pecivo'), 'ano'); eq(k('BILLA, spol. s r.o.', 'pecivo'), 'ano'); eq(k('Tesco Express Praha Bělehradská', 'pecivo'), 'ano');
+  eq(k('Tesco Franchise Stores ČR s.r.o.', 'obchod'), 'ano'); eq(k('Prodejna Žabka', 'pecivo'), 'ano'); eq(k('PENNY', 'obchod'), 'ano');
+  eq(D.nameCat('ALBERT'), 'potraviny'); eq(D.nameCat('Žabka'), 'vecerka');
+  eq(k('TESCOMA s.r.o.', 'obchod'), 'overit'); eq(k('Albert Novák', 'sluzby'), 'ne'); eq(k('BILLANC PARTNERS ČR s.r.o.', 'stravovani'), 'ne'); eq(D.nameCat('Penny Lane bar'), '');
   console.log('OK   kam se dávají SIM karty');
 }
 

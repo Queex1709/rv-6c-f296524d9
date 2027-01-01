@@ -29,7 +29,10 @@ function toPlace(el, dist) {
   const no = [t['addr:conscriptionnumber'], t['addr:streetnumber']].filter(Boolean).join('/') || t['addr:housenumber'] || '';
   const street = [t['addr:street'] || t['addr:place'] || '', no].filter(Boolean).join(' ');
   const carrier = [t.name, t.brand, t.operator].some((v) => v && isCarrier(v));
-  return { carrier: carrier || undefined, id: 'osm-' + el.type[0] + el.id, name: t.name || t.brand || t.operator || '', street: street,
+  const name = t.name || t.brand || t.operator || '';
+  /* značka a provozovatel pomáhají spárovat obchod s registrem; co je už v názvu, se neukládá */
+  const more = (v) => (v && name.toLowerCase().indexOf(v.toLowerCase()) === -1 ? v : undefined);
+  return { carrier: carrier || undefined, id: 'osm-' + el.type[0] + el.id, name: name, brand: more(t.brand), operator: more(t.operator), street: street,
     psc: String(t['addr:postcode'] || '').replace(/\s/g, ''), dist: dist, cat: cat, lat: +lat.toFixed(5), lon: +lon.toFixed(5) };
 }
 

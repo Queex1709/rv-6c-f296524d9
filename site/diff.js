@@ -123,6 +123,9 @@
     if (/souvenir|suvenyr/.test(n)) return 'suvenyry';
     if (/potraviny/.test(n)) return 'potraviny';
     if (/vecerk|mini ?market|super ?market|\bmarket\b|\bmart\b|grocery/.test(n)) return 'vecerka';
+    /* řetězce: v registru mívají jako první pekařskou nebo hostinskou živnost, a tím by vypadly z prodejních míst */
+    if (/^(prodejna\s*-?\s*)?zabka($|[^a-z])/.test(n)) return 'vecerka';
+    if (/\btesco\b|^(prodejna\s*-?\s*)?(albert|billa|lidl|penny)($|\s*[,(]|\s+(ceska|market|supermarket|hypermarket|praha|spol))/.test(n)) return 'potraviny';
     return '';
   }
   /* 'ano' = sem karty patří, 'overit' = obecný obchod, sortiment z registru nevíme, 'ne' = nepatří */
@@ -160,9 +163,10 @@
   }
   /* premises = provozovny z registru, places = obchody z mapy.
      Stejné místo: stejná adresa nebo do 40 m, a k tomu shodné slovo v názvu nebo (na stejné adrese) stejná kategorie.
-     Vrací { upgrades: {id: kategorie z mapy}, extras: obchody, které v registru nenašel }. */
+     Vrací { upgrades: {id: kategorie z mapy}, aliases: {id: jméno z výlohy}, extras: obchody, které v registru nenašel }. */
+  function signName(o) { return [o.name, o.brand].filter(Boolean).join(', '); }
   function matchOsm(premises, places) {
-    var byAddr = {}, grid = {}, upgrades = {}, extras = [], used = {};
+    var byAddr = {}, grid = {}, upgrades = {}, aliases = {}, extras = [], used = {};
     function cell(p) { return Math.round(p.lat * 1000) + ':' + Math.round(p.lon * 700); }
     premises.forEach(function (p) {
       addrKeys(p.street).forEach(function (k) { (byAddr[k] = byAddr[k] || []).push(p); });
@@ -175,14 +179,21 @@
       addrKeys(o.street).forEach(function (k) { (byAddr[k] || []).forEach(function (p) { if (p.dist === o.dist && !same[p.id]) { same[p.id] = 1; cand.push(p); } }); });
       var la = Math.round(o.lat * 1000), lo = Math.round(o.lon * 700);
       for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) (grid[(la + i) + ':' + (lo + j)] || []).forEach(function (p) { if (!same[p.id] && meters(p, o) <= 40) cand.push(p); });
-      var words = nameWords(o.name), hit = null;
+      var words = nameWords([o.name, o.brand, o.operator].join(' ')), hit = null;
       cand.forEach(function (p) { if (!hit && !used[p.id] && nameWords(p.name).some(function (w) { return words.indexOf(w) !== -1; })) hit = p; });
       if (!hit) cand.forEach(function (p) { if (!hit && !used[p.id] && same[p.id] && p.cat === o.cat) hit = p; });
-      if (hit) { used[hit.id] = 1; if (GENERIC[hit.cat] && o.cat !== 'obchod') upgrades[hit.id] = o.cat; return; }
+      if (hit) {
+        used[hit.id] = 1;
+        if (GENERIC[hit.cat] && o.cat !== 'obchod') upgrades[hit.id] = o.cat;
+        var sign = signName(o);
+        if (sign && norm(hit.name).indexOf(norm(sign)) === -1) aliases[hit.id] = sign;
+        return;
+      }
       var near = o.street ? null : nearStreet(o, grid, cell);
       extras.push({ id: o.id, ico: '', name: o.name || CATS[o.cat] || 'Obchod', street: o.street || (near ? 'poblíž ' + near.street : 'bez adresy v mapě'), noAddr: !o.street, psc: o.psc || '', dist: o.dist, cat: o.cat, nace: '', obor: '', lat: o.lat, lon: o.lon, src: 'osm' });
+      if (o.brand) extras[extras.length - 1].aka = o.brand;
     });
-    return { upgrades: upgrades, extras: extras };
+    return { upgrades: upgrades, aliases: aliases, extras: extras };
   }
 
   /* Kategorie provozovny z názvu, oboru (předmět podnikání; více živností odděleno „;“) a NACE.
